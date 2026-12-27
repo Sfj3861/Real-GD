@@ -1,8 +1,8 @@
 # Changelog
 
 ## v0.6.0
-- Hooked Android CCDirector::drawScene to capture the Cocos scene in an off-screen GLES2 framebuffer.
-- Added full-screen post-processing and composition back to the previously active framebuffer.
+- Hooked Android CCDirector::drawScene to begin capturing the Cocos scene in an off-screen GLES2 framebuffer.
+- Hooked CCEGLView::swapBuffers to composite the processed frame immediately before the display-buffer exchange.
 - Added a neutral pass-through shader fallback if effect resources fail to load or compile.
 - Added viewport-based render-target resizing and render-scale handling.
 - Added GL object validity checks and resource recreation after EGL context loss.
