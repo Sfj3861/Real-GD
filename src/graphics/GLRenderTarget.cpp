@@ -15,6 +15,8 @@ GLRenderTarget::~GLRenderTarget() {
 void GLRenderTarget::abandon() {
     m_framebuffer = 0;
     m_texture = 0;
+    m_depthBuffer = 0;
+    m_stencilBuffer = 0;
     m_width = 0;
     m_height = 0;
     m_isBound = false;
@@ -24,7 +26,9 @@ bool GLRenderTarget::isUsable() const {
 #if defined(GEODE_IS_ANDROID)
     return valid() &&
         glIsFramebuffer(static_cast<GLuint>(m_framebuffer)) == GL_TRUE &&
-        glIsTexture(static_cast<GLuint>(m_texture)) == GL_TRUE;
+        glIsTexture(static_cast<GLuint>(m_texture)) == GL_TRUE &&
+        glIsRenderbuffer(static_cast<GLuint>(m_depthBuffer)) == GL_TRUE &&
+        glIsRenderbuffer(static_cast<GLuint>(m_stencilBuffer)) == GL_TRUE;
 #else
     return false;
 #endif
@@ -41,6 +45,14 @@ void GLRenderTarget::reset() {
     if (m_texture) {
         const GLuint texture = static_cast<GLuint>(m_texture);
         glDeleteTextures(1, &texture);
+    }
+    if (m_depthBuffer) {
+        const GLuint depth = static_cast<GLuint>(m_depthBuffer);
+        glDeleteRenderbuffers(1, &depth);
+    }
+    if (m_stencilBuffer) {
+        const GLuint stencil = static_cast<GLuint>(m_stencilBuffer);
+        glDeleteRenderbuffers(1, &stencil);
     }
 #endif
     abandon();
@@ -87,9 +99,34 @@ bool GLRenderTarget::create(std::uint32_t width, std::uint32_t height) {
     GLint previousFramebuffer = 0;
     glGetIntegerv(GL_FRAMEBUFFER_BINDING, &previousFramebuffer);
 
+    GLint previousRenderbuffer = 0;
+    glGetIntegerv(GL_RENDERBUFFER_BINDING, &previousRenderbuffer);
+
+    GLuint depthBuffer = 0;
+    GLuint stencilBuffer = 0;
+    glGenRenderbuffers(1, &depthBuffer);
+    glGenRenderbuffers(1, &stencilBuffer);
+    if (!depthBuffer || !stencilBuffer) {
+        if (depthBuffer) glDeleteRenderbuffers(1, &depthBuffer);
+        if (stencilBuffer) glDeleteRenderbuffers(1, &stencilBuffer);
+        glDeleteTextures(1, &texture);
+        glBindRenderbuffer(GL_RENDERBUFFER, static_cast<GLuint>(previousRenderbuffer));
+        return false;
+    }
+
+    glBindRenderbuffer(GL_RENDERBUFFER, depthBuffer);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT16,
+        static_cast<GLsizei>(width), static_cast<GLsizei>(height));
+    glBindRenderbuffer(GL_RENDERBUFFER, stencilBuffer);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_STENCIL_INDEX8,
+        static_cast<GLsizei>(width), static_cast<GLsizei>(height));
+    glBindRenderbuffer(GL_RENDERBUFFER, static_cast<GLuint>(previousRenderbuffer));
+
     GLuint framebuffer = 0;
     glGenFramebuffers(1, &framebuffer);
     if (!framebuffer) {
+        glDeleteRenderbuffers(1, &depthBuffer);
+        glDeleteRenderbuffers(1, &stencilBuffer);
         glDeleteTextures(1, &texture);
         return false;
     }
@@ -97,11 +134,17 @@ bool GLRenderTarget::create(std::uint32_t width, std::uint32_t height) {
     glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
         GL_TEXTURE_2D, texture, 0);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT,
+        GL_RENDERBUFFER, depthBuffer);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_STENCIL_ATTACHMENT,
+        GL_RENDERBUFFER, stencilBuffer);
     const GLenum status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
     glBindFramebuffer(GL_FRAMEBUFFER, static_cast<GLuint>(previousFramebuffer));
 
     if (status != GL_FRAMEBUFFER_COMPLETE) {
         glDeleteFramebuffers(1, &framebuffer);
+        glDeleteRenderbuffers(1, &depthBuffer);
+        glDeleteRenderbuffers(1, &stencilBuffer);
         glDeleteTextures(1, &texture);
         geode::log::error("RealDash framebuffer incomplete (0x{:x}).",
             static_cast<unsigned int>(status));
@@ -110,6 +153,8 @@ bool GLRenderTarget::create(std::uint32_t width, std::uint32_t height) {
 
     m_framebuffer = framebuffer;
     m_texture = texture;
+    m_depthBuffer = depthBuffer;
+    m_stencilBuffer = stencilBuffer;
     m_width = width;
     m_height = height;
     return true;
