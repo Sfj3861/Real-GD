@@ -1,0 +1,11 @@
+build/
+build-*/
+cmake-build-*/
+.gradle/
+.idea/
+.vscode/
+*.geode
+*.so
+*.a
+*.o
+*.obj
