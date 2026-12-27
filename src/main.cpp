@@ -1,12 +1,27 @@
 #include <Geode/Geode.hpp>
+#include <Geode/loader/GameEvent.hpp>
+#include <Geode/loader/SettingV3.hpp>
 
 using namespace geode::prelude;
 
 $on_mod(Loaded) {
-    log::info("RealDash {} loaded for Geometry Dash 2.2091 / Geode 6.1.0.",
-        Mod::get()->getVersion().toString());
+    log::info("RealDash loaded (Android / Geometry Dash 2.2091).");
+}
 
-    // The first milestone intentionally keeps the game renderer untouched.
-    // Rendering hooks will be added only after the Android render pipeline
-    // and device capabilities have been validated.
+$on_game(Loaded) {
+    listenForKeybindSettingPresses(
+        "toggle_key",
+        [](Keybind const&, bool down, bool repeat, double) {
+            if (!down || repeat) {
+                return;
+            }
+
+            auto mod = Mod::get();
+            auto enabled = mod->getSettingValue<bool>("graphics_enabled");
+            mod->setSettingValue<bool>("graphics_enabled", !enabled);
+
+            log::info("RealDash graphics processing: {}",
+                !enabled ? "enabled" : "disabled");
+        }
+    );
 }
