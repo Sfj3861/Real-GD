@@ -3,7 +3,9 @@
 #include <Geode/loader/SettingV3.hpp>
 
 #include "graphics/GLCapabilities.hpp"
+#include "graphics/GLShaderProgram.hpp"
 #include "graphics/RenderConfig.hpp"
+#include "graphics/ShaderResources.hpp"
 
 using namespace geode::prelude;
 
@@ -22,6 +24,33 @@ $on_game(Loaded) {
         config.enabled ? "yes" : "no");
 
     log::info("RealDash graphics capabilities: {}", capabilities.summary());
+
+#if defined(GEODE_IS_ANDROID)
+    if (config.enabled) {
+        realdash::ShaderSources sources;
+        if (realdash::loadShaderSources(sources)) {
+            // Compile probes verify that the packaged GLSL is accepted by the
+            // active GLES context. They are intentionally not retained or
+            // drawn: framebuffer integration is a separate implementation step.
+            realdash::GLShaderProgram cinematicProbe;
+            realdash::GLShaderProgram neuralProbe;
+
+            const bool cinematicReady = cinematicProbe.build(
+                sources.fullscreenVertex, sources.cinematicFragment
+            );
+            const bool neuralReady = neuralProbe.build(
+                sources.fullscreenVertex, sources.neuralFragment
+            );
+
+            log::info("RealDash shader validation: cinematic={} neural={}",
+                cinematicReady ? "ready" : "failed",
+                neuralReady ? "ready" : "failed");
+        }
+        else {
+            log::error("RealDash shader resources could not be loaded.");
+        }
+    }
+#endif
 
     listenForKeybindSettingPresses(
         "toggle_key",
