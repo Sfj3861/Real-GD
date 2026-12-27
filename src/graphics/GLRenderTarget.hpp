@@ -4,9 +4,6 @@
 
 namespace realdash {
 
-// Owns an off-screen GLES2 framebuffer and its RGBA color texture.
-// All methods, including destruction, require the game's GL context to be
-// current on the calling thread.
 class GLRenderTarget {
 public:
     GLRenderTarget() = default;
@@ -17,6 +14,9 @@ public:
 
     bool create(std::uint32_t width, std::uint32_t height);
     void reset();
+    // Forget handles after EGL destroys the context; performs no GL calls.
+    void abandon();
+    bool isUsable() const;
 
     bool valid() const { return m_framebuffer != 0 && m_texture != 0; }
     std::uint32_t width() const { return m_width; }
@@ -24,8 +24,6 @@ public:
     unsigned int framebuffer() const { return m_framebuffer; }
     unsigned int texture() const { return m_texture; }
 
-    // Binds this target and remembers the previous framebuffer and viewport.
-    // Call unbind() after drawing to restore the previous GL state.
     bool bind();
     void unbind();
 
