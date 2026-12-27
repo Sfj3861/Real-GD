@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.4.0
+- Added a GLES2 off-screen render-target owner.
+- Added RGBA texture allocation with linear filtering and clamp-to-edge.
+- Added maximum texture-size and framebuffer-completeness checks.
+- Added framebuffer bind/unbind helpers that restore the previous framebuffer and viewport.
+- Documented that the render target is infrastructure and is not connected to gameplay rendering.
+
 ## v0.3.0
 - Added a packaged shader-resource loader based on Geode's mod resources directory.
 - Added Android startup validation probes for the cinematic and neural-inspired GLSL programs.
