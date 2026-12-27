@@ -135,9 +135,9 @@ bool ensureTarget(
         return true;
     }
 
+    // GLRenderTarget logs the first failed configuration and caches failed
+    // dimensions, so do not emit another error on every subsequent frame.
     if (!target.create(width, height)) {
-        log::error("RealDash could not create {} target ({}x{}).",
-            label, width, height);
         return false;
     }
 
