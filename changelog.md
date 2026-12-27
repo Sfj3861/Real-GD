@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.7.0
+- Moved scene composition to run after the original Android CCDirector::drawScene() call returns, instead of relying on the CCEGLView::swapBuffers() hook.
+- Added a dedicated intermediate framebuffer for Hybrid mode.
+- Hybrid mode now runs the cinematic shader first and the neural-inspired detail shader second when both programs are available and enhancement is enabled.
+- Connected quality-preset tuning to the render scale and shader parameters.
+- Neural mode now selects the neural shader independently of the Hybrid enhancement toggle.
+- Added explicit diagnostics when scene or intermediate framebuffer creation fails.
+- Updated setting descriptions to identify advanced effects that are still reserved and not implemented.
+- Added Android pull-request builds to the GitHub Actions workflow.
+- Runtime behavior still requires validation on Geometry Dash 2.2091 Android hardware.
+
 ## v0.6.0
 - Hooked Android CCDirector::drawScene to begin capturing the Cocos scene in an off-screen GLES2 framebuffer.
 - Hooked CCEGLView::swapBuffers to composite the processed frame immediately before the display-buffer exchange.
