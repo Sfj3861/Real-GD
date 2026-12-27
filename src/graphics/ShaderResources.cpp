@@ -27,18 +27,22 @@ static bool readShader(
         return false;
     }
 
+    log::info("RealDash loaded {} shader ({} bytes).", label, destination.size());
     return true;
 }
 
 bool loadShaderSources(ShaderSources& sources) {
-    auto shaderDirectory = Mod::get()->getResourcesDir() / "shaders";
+    // Geode packages files matched by "resources/shaders/*" directly in
+    // this mod's resource directory, without preserving the shaders folder.
+    // Looking under an extra /shaders component forced the pass-through path.
+    auto resourceDirectory = Mod::get()->getResourcesDir();
 
     return
-        readShader(shaderDirectory / "fullscreen.vert",
+        readShader(resourceDirectory / "fullscreen.vert",
             sources.fullscreenVertex, "fullscreen vertex") &&
-        readShader(shaderDirectory / "cinematic.frag",
+        readShader(resourceDirectory / "cinematic.frag",
             sources.cinematicFragment, "cinematic fragment") &&
-        readShader(shaderDirectory / "neural_approx.frag",
+        readShader(resourceDirectory / "neural_approx.frag",
             sources.neuralFragment, "neural fragment");
 }
 
