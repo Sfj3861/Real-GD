@@ -100,7 +100,10 @@ bool GLRenderTarget::create(std::uint32_t width, std::uint32_t height) {
 
     GLuint texture = 0;
     glGenTextures(1, &texture);
-    if (!texture) return markFailed();
+    if (!texture) {
+        geode::log::error("RealDash could not allocate the scene color texture.");
+        return markFailed();
+    }
 
     glBindTexture(GL_TEXTURE_2D, texture);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
