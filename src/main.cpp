@@ -8,8 +8,7 @@
 using namespace geode::prelude;
 
 $on_mod(Loaded) {
-    log::info("RealDash v{} loaded for Geometry Dash 2.2091.",
-        Mod::get()->getVersion().toString());
+    log::info("RealDash loaded for Geometry Dash 2.2091.");
 }
 
 $on_game(Loaded) {
