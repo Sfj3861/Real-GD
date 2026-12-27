@@ -1,5 +1,5 @@
 {
-  "geode": "6.1.0",
+  "geode": "v6.1.0",
   "gd": {
     "android": "2.2091"
   },
@@ -8,6 +8,10 @@
   "name": "RealDash",
   "developer": "Sfj3861",
   "description": "Configurable visual enhancement framework for Geometry Dash.",
+  "links": {
+    "source": "https://github.com/Sfj3861/Real-GD"
+  },
+  "tags": ["enhancement", "customization"],
   "settings": {
     "graphics_enabled": {
       "type": "bool",
