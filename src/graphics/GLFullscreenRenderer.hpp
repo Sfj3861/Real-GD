@@ -31,6 +31,10 @@ public:
         std::uint32_t height,
         FullscreenPassSettings const& settings = {}
     ) const;
+
+private:
+    // Reused VBO; recreated automatically if the EGL context is lost.
+    mutable unsigned int m_vertexBuffer = 0;
 };
 
 } // namespace realdash
