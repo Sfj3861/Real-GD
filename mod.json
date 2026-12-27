@@ -3,7 +3,7 @@
   "gd": {
     "android": "2.2091"
   },
-  "version": "v0.2.0",
+  "version": "v0.3.0",
   "id": "sfj3861.realdash",
   "name": "RealDash",
   "developer": "Sfj3861",
@@ -11,7 +11,10 @@
   "links": {
     "source": "https://github.com/Sfj3861/Real-GD"
   },
-  "tags": ["enhancement", "customization"],
+  "tags": [
+    "enhancement",
+    "customization"
+  ],
   "settings": {
     "graphics_enabled": {
       "type": "bool",
@@ -24,14 +27,24 @@
       "name": "Rendering mode",
       "description": "Select cinematic, neural-inspired, or hybrid processing.",
       "default": "hybrid",
-      "one-of": ["cinematic", "neural", "hybrid"]
+      "one-of": [
+        "cinematic",
+        "neural",
+        "hybrid"
+      ]
     },
     "quality": {
       "type": "string",
       "name": "Graphics quality",
       "description": "Quality preset used by the graphics pipeline.",
       "default": "medium",
-      "one-of": ["low", "medium", "high", "ultra", "custom"]
+      "one-of": [
+        "low",
+        "medium",
+        "high",
+        "ultra",
+        "custom"
+      ]
     },
     "floating_button": {
       "type": "bool",
@@ -49,7 +62,7 @@
       "type": "float",
       "name": "Render scale",
       "description": "Internal render scale percentage (0.5 to 1.25).",
-      "default": 1.0,
+      "default": 1,
       "min": 0.5,
       "max": 1.25
     },
