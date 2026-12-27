@@ -43,6 +43,18 @@ void GLShaderProgram::reset() {
     m_program = 0;
 }
 
+void GLShaderProgram::abandon() {
+    m_program = 0;
+}
+
+bool GLShaderProgram::isUsable() const {
+#if defined(GEODE_IS_ANDROID)
+    return m_program != 0 && glIsProgram(static_cast<GLuint>(m_program)) == GL_TRUE;
+#else
+    return false;
+#endif
+}
+
 bool GLShaderProgram::build(
     std::string const& vertexSource,
     std::string const& fragmentSource
