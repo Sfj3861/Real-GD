@@ -1,4 +1,5 @@
 #include "GLShaderProgram.hpp"
+#include <Geode/Geode.hpp>
 
 #if defined(GEODE_IS_ANDROID)
 #include <GLES2/gl2.h>
@@ -25,6 +26,7 @@ static GLuint compileShader(GLenum type, std::string const& source) {
     glGetShaderiv(shader, GL_INFO_LOG_LENGTH, &logLength);
     std::vector<char> log(static_cast<size_t>(logLength > 1 ? logLength : 1));
     glGetShaderInfoLog(shader, logLength, nullptr, log.data());
+    geode::log::error("RealDash shader compilation failed: {}", log.data());
     glDeleteShader(shader);
     return 0;
 }
@@ -77,6 +79,11 @@ bool GLShaderProgram::build(
     glDeleteShader(fragment);
 
     if (linked != GL_TRUE) {
+        GLint logLength = 0;
+        glGetProgramiv(program, GL_INFO_LOG_LENGTH, &logLength);
+        std::vector<char> log(static_cast<size_t>(logLength > 1 ? logLength : 1));
+        glGetProgramInfoLog(program, logLength, nullptr, log.data());
+        geode::log::error("RealDash shader link failed: {}", log.data());
         glDeleteProgram(program);
         return false;
     }
