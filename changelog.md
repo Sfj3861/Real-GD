@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.5.0
+- Added a GLES2 full-screen quad renderer for texture-based post-processing.
+- Added the cinematic and neural-inspired shader uniform bindings.
+- Added explicit restoration of GL program, texture, array-buffer, vertex-attribute, and rasterization-enable state.
+- Documented the caller contract: input texture, output framebuffer, and viewport are managed externally.
+- Clarified that the renderer is not yet attached to Geometry Dash's gameplay render loop.
+
 ## v0.4.0
 - Added a GLES2 off-screen render-target owner.
 - Added RGBA texture allocation with linear filtering and clamp-to-edge.
