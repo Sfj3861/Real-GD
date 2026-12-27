@@ -4,8 +4,6 @@
 
 namespace realdash {
 
-// Small GLES shader-program owner. All methods must be called with the
-// Geometry Dash OpenGL context current on the calling thread.
 class GLShaderProgram {
 public:
     GLShaderProgram() = default;
@@ -16,6 +14,9 @@ public:
 
     bool build(std::string const& vertexSource, std::string const& fragmentSource);
     void reset();
+    // Drop stale names without issuing GL calls (used after EGL context loss).
+    void abandon();
+    bool isUsable() const;
     unsigned int id() const { return m_program; }
     bool valid() const { return m_program != 0; }
 
