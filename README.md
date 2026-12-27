@@ -1,45 +1,50 @@
 # RealDash
 
-RealDash is an Android-first Geode mod project for Geometry Dash 2.2091 and Geode 6.1.0.
+Android-first visual enhancement mod for Geometry Dash 2.2091 / Geode 6.1.0.
 
-Its goal is to build a configurable visual enhancement pipeline with three selectable modes:
+## Rendering direction
 
-- **Cinematic Realism** — physically-inspired materials, lighting, shadows and depth effects.
-- **Neural Visual Enhancement** — experimental image/scene enhancement techniques inspired by AI-assisted rendering. This is not NVIDIA DLSS 5.
-- **Hybrid Rendering** — a configurable combination of both approaches.
+- **Cinematic Realism**: physically-inspired material and lighting pipeline.
+- **Neural Visual Enhancement**: experimental enhancement techniques inspired by AI-assisted rendering. Not NVIDIA DLSS 5.
+- **Hybrid Rendering**: combines available effects from both pipelines.
 
-## Input and controls
+## Current implementation
 
-- Configurable keyboard shortcut for toggling the master RealDash graphics setting (default: F10).
-- Optional floating touch button is planned, disabled by default.
-- The floating button is intended to be movable and independently configurable.
-- Visual effects must never modify gameplay physics, collision boxes, or timing.
+- Geode project scaffold and metadata.
+- Central render configuration model.
+- Conservative Android OpenGL ES capability query.
+- GLSL ES 1.00 post-processing prototypes for color grading/glow and edge-aware local contrast.
+- Configurable keyboard master-toggle handler.
 
-## Android build
+**Important:** the shaders are prototypes and are not connected to Geometry Dash's framebuffer yet. No real-time visual transformation is claimed until the render-target hook is implemented and tested on Android hardware.
 
-Requirements:
+## Controls
+
+- Keyboard shortcut is configurable through the Geode keybind setting (default F10).
+- Optional floating touch button setting exists and defaults to off; overlay implementation is pending.
+- Toggling RealDash changes only its graphics-enabled setting. It does not alter physics, hitboxes, or timing.
+
+## Build requirements
+
 - Geode SDK 6.1.0
 - Geometry Dash 2.2091 Android binaries
-- Android NDK
-- Geode CLI
-
-Install Android binaries and build:
+- Android NDK and Geode CLI
 
 ```sh
 geode sdk install-binaries -p android64
 geode build -p android64
 ```
 
-For 32-bit Android, use `android32` instead.
+Use `android32` for 32-bit builds.
 
-## Development status
+## Roadmap
 
-The repository currently contains the initial project scaffold, Geode settings, and a working keybind handler that toggles the master graphics setting. The actual renderer integration, visual engines, touch overlay, and shader effects are not implemented yet.
+1. Validate build and Android GL context.
+2. Integrate a reversible framebuffer capture/composite pass.
+3. Add effect toggles and quality presets.
+4. Implement object/material metadata and depth approximations.
+5. Prototype neural-inspired enhancement and hybrid scheduling.
+6. Add optional movable touch toggle.
+7. Profile and validate on real devices.
 
-## Architecture principles
-
-1. Preserve original gameplay behavior.
-2. Keep the original renderer available as a safe fallback.
-3. Make every expensive effect independently configurable.
-4. Detect unsupported graphics capabilities and disable unsupported effects gracefully.
-5. Profile on real Android hardware before enabling costly effects by default.
+All expensive effects must have capability checks and a safe original-renderer fallback.
