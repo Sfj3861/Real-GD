@@ -5,6 +5,8 @@
 - Hooked CCEGLView::swapBuffers to composite the processed frame immediately before the display-buffer exchange.
 - Added a neutral pass-through shader fallback if effect resources fail to load or compile.
 - Added viewport-based render-target resizing and render-scale handling.
+- Added depth and stencil renderbuffers to preserve Cocos clipping/depth operations during scene capture.
+- Switched the fullscreen quad to a reusable VBO instead of client-side vertex data.
 - Added GL object validity checks and resource recreation after EGL context loss.
 - Extended fullscreen state preservation to include stencil testing and color write masks.
 - Documented current limitations: full-scene processing, single-pass hybrid selection, and unimplemented advanced effects.
