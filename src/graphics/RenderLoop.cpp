@@ -2,7 +2,6 @@
 
 #if defined(GEODE_IS_ANDROID)
 #include <Geode/modify/CCDirector.hpp>
-#include <Geode/modify/CCEGLView.hpp>
 #include <GLES2/gl2.h>
 
 #include <algorithm>
@@ -13,6 +12,7 @@
 #include "GLRenderTarget.hpp"
 #include "GLShaderProgram.hpp"
 #include "RenderConfig.hpp"
+#include "RenderTuning.hpp"
 #include "ShaderResources.hpp"
 
 using namespace geode::prelude;
@@ -40,6 +40,7 @@ struct RenderLoopState {
     GLShaderProgram neural;
     GLShaderProgram passthrough;
     GLRenderTarget sceneTarget;
+    GLRenderTarget intermediateTarget;
     GLFullscreenRenderer fullscreen;
 
     bool shadersAttempted = false;
@@ -47,10 +48,10 @@ struct RenderLoopState {
     bool neuralReady = false;
     bool passthroughReady = false;
 
-    bool captureActive = false;
-    bool compositeAttempted = false;
+    bool hybridActive = false;
     GLShaderProgram* activeProgram = nullptr;
-    FullscreenPassSettings activePass;
+    FullscreenPassSettings cinematicPass;
+    FullscreenPassSettings neuralPass;
 
     std::uint32_t targetWidth = 0;
     std::uint32_t targetHeight = 0;
@@ -66,13 +67,13 @@ void abandonGLObjects(RenderLoopState& s) {
     s.neural.abandon();
     s.passthrough.abandon();
     s.sceneTarget.abandon();
+    s.intermediateTarget.abandon();
 
     s.cinematicReady = false;
     s.neuralReady = false;
     s.passthroughReady = false;
     s.shadersAttempted = false;
-    s.captureActive = false;
-    s.compositeAttempted = false;
+    s.hybridActive = false;
     s.activeProgram = nullptr;
     s.targetWidth = 0;
     s.targetHeight = 0;
@@ -114,67 +115,104 @@ void initializeShaders(RenderLoopState& s) {
 }
 
 GLShaderProgram* selectProgram(RenderLoopState& s, RenderConfig const& config) {
-    const bool useNeural =
-        config.mode == RenderMode::Neural ||
-        (config.mode == RenderMode::Hybrid && config.neuralEnhancement);
-
-    if (useNeural && s.neuralReady) return &s.neural;
-    if (!useNeural && s.cinematicReady) return &s.cinematic;
+    if (config.mode == RenderMode::Neural && s.neuralReady) {
+        return &s.neural;
+    }
     if (s.cinematicReady) return &s.cinematic;
     if (s.neuralReady) return &s.neural;
     if (s.passthroughReady) return &s.passthrough;
     return nullptr;
 }
 
-bool ensureTarget(RenderLoopState& s, std::uint32_t width, std::uint32_t height) {
-    if (s.sceneTarget.valid() &&
-        s.targetWidth == width && s.targetHeight == height) {
+bool ensureTarget(
+    GLRenderTarget& target,
+    std::uint32_t width,
+    std::uint32_t height,
+    char const* label
+) {
+    if (target.valid() &&
+        target.width() == width && target.height() == height) {
         return true;
     }
 
-    if (!s.sceneTarget.create(width, height)) {
-        s.targetWidth = 0;
-        s.targetHeight = 0;
+    if (!target.create(width, height)) {
+        log::error("RealDash could not create {} target ({}x{}).",
+            label, width, height);
         return false;
     }
 
-    s.targetWidth = width;
-    s.targetHeight = height;
-    log::info("RealDash scene capture target: {}x{}", width, height);
+    log::info("RealDash {} target: {}x{}", label, width, height);
     return true;
 }
 
-void compositeBeforeSwap(RenderLoopState& s) {
-    if (!s.captureActive || s.compositeAttempted) return;
-    s.compositeAttempted = true;
-
-    // CCDirector::drawScene reaches CCEGLView::swapBuffers at the end of the
-    // frame. Unbind and composite here, before the actual front/back exchange.
+void compositeAfterScene(RenderLoopState& s) {
+    // drawScene() has returned. On Android the Cocos swapBuffers implementation
+    // is a no-op; the platform presents the EGL surface after the frame callback.
+    // Restore the framebuffer that was active before scene capture, then draw
+    // the processed texture into that framebuffer.
     s.sceneTarget.unbind();
 
-    if (!s.activeProgram || !s.sceneTarget.valid()) return;
+    if (!s.sceneTarget.valid()) {
+        log::warn("RealDash scene target became invalid before composition.");
+        return;
+    }
 
-    bool composited = s.fullscreen.draw(
-        *s.activeProgram,
-        s.sceneTarget.texture(),
-        s.targetWidth,
-        s.targetHeight,
-        s.activePass
-    );
+    if (s.hybridActive) {
+        const bool intermediateReady =
+            ensureTarget(s.intermediateTarget, s.targetWidth, s.targetHeight,
+                "hybrid intermediate");
 
-    if (!composited && s.activeProgram != &s.passthrough &&
-        s.passthroughReady) {
-        composited = s.fullscreen.draw(
+        if (intermediateReady && s.intermediateTarget.bind()) {
+            const bool cinematicDone = s.fullscreen.draw(
+                s.cinematic,
+                s.sceneTarget.texture(),
+                s.targetWidth,
+                s.targetHeight,
+                s.cinematicPass
+            );
+
+            s.intermediateTarget.unbind();
+
+            if (cinematicDone) {
+                const bool neuralDone = s.fullscreen.draw(
+                    s.neural,
+                    s.intermediateTarget.texture(),
+                    s.targetWidth,
+                    s.targetHeight,
+                    s.neuralPass
+                );
+                if (neuralDone) return;
+            }
+        }
+
+        log::warn("RealDash hybrid chain failed; trying a single-pass fallback.");
+    }
+
+    if (s.activeProgram) {
+        const auto& pass = s.activeProgram == &s.neural
+            ? s.neuralPass
+            : s.cinematicPass;
+
+        if (s.fullscreen.draw(
+                *s.activeProgram,
+                s.sceneTarget.texture(),
+                s.targetWidth,
+                s.targetHeight,
+                pass)) {
+            return;
+        }
+    }
+
+    if (s.passthroughReady &&
+        s.fullscreen.draw(
             s.passthrough,
             s.sceneTarget.texture(),
             s.targetWidth,
-            s.targetHeight
-        );
+            s.targetHeight)) {
+        return;
     }
 
-    if (!composited) {
-        log::warn("RealDash composite failed before buffer swap.");
-    }
+    log::warn("RealDash could not composite the captured scene.");
 }
 
 } // namespace
@@ -196,7 +234,9 @@ class $modify(RealDashCCDirector, CCDirector) {
             (renderState.passthroughReady &&
                 !renderState.passthrough.isUsable()) ||
             (renderState.sceneTarget.valid() &&
-                !renderState.sceneTarget.isUsable())) {
+                !renderState.sceneTarget.isUsable()) ||
+            (renderState.intermediateTarget.valid() &&
+                !renderState.intermediateTarget.isUsable())) {
             realdash::abandonGLObjects(renderState);
         }
 
@@ -206,13 +246,15 @@ class $modify(RealDashCCDirector, CCDirector) {
             return CCDirector::drawScene();
         }
 
+        const auto tuning = realdash::makeRenderTuning(config);
+
         GLint viewport[4] = {0, 0, 0, 0};
         glGetIntegerv(GL_VIEWPORT, viewport);
         if (viewport[2] <= 0 || viewport[3] <= 0) {
             return CCDirector::drawScene();
         }
 
-        const auto scale = std::clamp(config.renderScale, 0.5f, 1.25f);
+        const auto scale = std::clamp(tuning.renderScale, 0.5f, 1.25f);
         const auto width = static_cast<std::uint32_t>(
             std::max(1.0f, static_cast<float>(viewport[2]) * scale)
         );
@@ -220,38 +262,41 @@ class $modify(RealDashCCDirector, CCDirector) {
             std::max(1.0f, static_cast<float>(viewport[3]) * scale)
         );
 
-        if (!realdash::ensureTarget(renderState, width, height) ||
+        if (!realdash::ensureTarget(
+                renderState.sceneTarget, width, height, "scene capture") ||
             !renderState.sceneTarget.bind()) {
             return CCDirector::drawScene();
         }
 
+        renderState.targetWidth = width;
+        renderState.targetHeight = height;
         renderState.activeProgram = program;
-        renderState.activePass.enabled = true;
-        renderState.activePass.bloomStrength = config.bloom ? 0.35f : 0.0f;
-        renderState.activePass.contrast = 1.08f;
-        renderState.activePass.saturation = 1.08f;
-        renderState.activePass.neuralStrength = 0.35f;
-        renderState.captureActive = true;
-        renderState.compositeAttempted = false;
+        renderState.hybridActive =
+            config.mode == realdash::RenderMode::Hybrid &&
+            tuning.useNeuralPass &&
+            renderState.cinematicReady &&
+            renderState.neuralReady;
 
-        // The original Cocos scene now renders into the off-screen target.
-        // Its swapBuffers call is intercepted below for pre-swap composition.
+        renderState.cinematicPass.enabled = true;
+        renderState.cinematicPass.bloomStrength =
+            tuning.useBloom ? tuning.bloomStrength : 0.0f;
+        renderState.cinematicPass.contrast = tuning.contrast;
+        renderState.cinematicPass.saturation = tuning.saturation;
+
+        renderState.neuralPass.enabled = true;
+        renderState.neuralPass.neuralStrength = tuning.detailStrength;
+
+        // Capture the complete Cocos scene into the off-screen framebuffer.
         CCDirector::drawScene();
 
-        // Some drawScene paths can return early without reaching swapBuffers.
-        // Always restore the original framebuffer/viewport in that case.
-        renderState.sceneTarget.unbind();
-        renderState.captureActive = false;
-        renderState.compositeAttempted = false;
-        renderState.activeProgram = nullptr;
-    }
-};
+        // Compose only after the original drawScene has returned. This avoids
+        // depending on a CCEGLView::swapBuffers hook for Android presentation.
+        realdash::compositeAfterScene(renderState);
 
-class $modify(RealDashCCEGLView, CCEGLView) {
-    void swapBuffers() {
-        auto& renderState = realdash::state();
-        realdash::compositeBeforeSwap(renderState);
-        CCEGLView::swapBuffers();
+        renderState.sceneTarget.unbind();
+        renderState.intermediateTarget.unbind();
+        renderState.hybridActive = false;
+        renderState.activeProgram = nullptr;
     }
 };
 #endif
