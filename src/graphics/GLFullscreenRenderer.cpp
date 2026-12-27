@@ -32,6 +32,8 @@ struct GLState {
     GLboolean depth = GL_FALSE;
     GLboolean scissor = GL_FALSE;
     GLboolean cull = GL_FALSE;
+    GLboolean stencil = GL_FALSE;
+    GLboolean colorMask[4] = {GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE};
 };
 
 void captureAttribute(GLuint index, AttributeState& state) {
@@ -71,6 +73,8 @@ GLState captureState() {
     state.depth = glIsEnabled(GL_DEPTH_TEST);
     state.scissor = glIsEnabled(GL_SCISSOR_TEST);
     state.cull = glIsEnabled(GL_CULL_FACE);
+    state.stencil = glIsEnabled(GL_STENCIL_TEST);
+    glGetBooleanv(GL_COLOR_WRITEMASK, state.colorMask);
     return state;
 }
 
@@ -93,6 +97,10 @@ void restoreState(GLState const& state) {
     else glDisable(GL_SCISSOR_TEST);
     if (state.cull == GL_TRUE) glEnable(GL_CULL_FACE);
     else glDisable(GL_CULL_FACE);
+    if (state.stencil == GL_TRUE) glEnable(GL_STENCIL_TEST);
+    else glDisable(GL_STENCIL_TEST);
+    glColorMask(state.colorMask[0], state.colorMask[1],
+        state.colorMask[2], state.colorMask[3]);
 }
 
 void setFloat(GLuint program, char const* name, GLfloat value) {
@@ -142,6 +150,8 @@ bool GLFullscreenRenderer::draw(
     glDisable(GL_DEPTH_TEST);
     glDisable(GL_SCISSOR_TEST);
     glDisable(GL_CULL_FACE);
+    glDisable(GL_STENCIL_TEST);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
 
     const GLuint activeProgram = static_cast<GLuint>(program.id());
     GLint sampler = glGetUniformLocation(activeProgram, "u_texture");
