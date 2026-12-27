@@ -15,8 +15,8 @@ Android-first visual enhancement mod for Geometry Dash 2.2091 / Geode v6.1.0.
 - Conservative Android OpenGL ES capability query.
 - Packaged shader-resource loader using Geode's mod resources directory.
 - GLES shader compilation/link utility.
-- Off-screen GLES2 render target with RGBA texture allocation, size validation, framebuffer checks, and framebuffer/viewport restoration.
-- GLES2 full-screen quad renderer with shader uniform bindings and restoration of the GL state it modifies.
+- Off-screen GLES2 render target with RGBA color texture plus depth/stencil renderbuffers, size validation, framebuffer checks, and framebuffer/viewport restoration.
+- GLES2 full-screen quad renderer using a reusable VBO, shader uniform bindings, and restoration of the GL state it modifies.
 - **Android Cocos render-loop integration** through a CCDirector::drawScene hook:
   - Captures the Cocos scene into the off-screen framebuffer.
   - Runs the selected post-process shader.
