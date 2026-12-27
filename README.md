@@ -20,7 +20,7 @@ Android-first visual enhancement mod for Geometry Dash 2.2091 / Geode v6.1.0.
 - **Android Cocos render-loop integration** through a CCDirector::drawScene hook:
   - Captures the Cocos scene into the off-screen framebuffer.
   - Runs the selected post-process shader.
-  - Composites the result back to the framebuffer that was active before capture.
+  - Intercepts CCEGLView::swapBuffers and composites immediately before the front/back buffer exchange, avoiding a one-frame-late composite.
   - Uses a neutral pass-through shader if an effect shader cannot be loaded or compiled.
   - Recreates invalid GL resources after EGL context loss and resizes the capture target when the viewport changes.
 - GLSL ES 1.00 post-processing:
