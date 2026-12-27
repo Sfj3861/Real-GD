@@ -1,5 +1,5 @@
 {
-  "geode": "v6.1.0",
+  "geode": "6.1.0",
   "gd": {
     "android": "2.2091"
   },
@@ -27,14 +27,24 @@
       "name": "Rendering mode",
       "description": "Select cinematic, neural-inspired, or hybrid processing.",
       "default": "hybrid",
-      "one-of": ["cinematic", "neural", "hybrid"]
+      "one-of": [
+        "cinematic",
+        "neural",
+        "hybrid"
+      ]
     },
     "quality": {
       "type": "string",
       "name": "Graphics quality",
       "description": "Quality preset used by the graphics pipeline.",
       "default": "medium",
-      "one-of": ["low", "medium", "high", "ultra", "custom"]
+      "one-of": [
+        "low",
+        "medium",
+        "high",
+        "ultra",
+        "custom"
+      ]
     },
     "floating_button": {
       "type": "bool",
@@ -94,6 +104,8 @@
     }
   },
   "resources": {
-    "files": ["resources/shaders/*"]
+    "files": [
+      "resources/shaders/*"
+    ]
   }
 }
