@@ -10,8 +10,8 @@ Its goal is to build a configurable visual enhancement pipeline with three selec
 
 ## Input and controls
 
-- Configurable keyboard shortcut for toggling RealDash.
-- Optional floating touch button, disabled by default.
+- Configurable keyboard shortcut for toggling the master RealDash graphics setting (default: F10).
+- Optional floating touch button is planned, disabled by default.
 - The floating button is intended to be movable and independently configurable.
 - Visual effects must never modify gameplay physics, collision boxes, or timing.
 
@@ -34,7 +34,7 @@ For 32-bit Android, use `android32` instead.
 
 ## Development status
 
-This repository currently contains the initial project scaffold and metadata. The visual engines, runtime toggle, touch overlay, shaders, and renderer integration are planned milestones and are not implemented yet.
+The repository currently contains the initial project scaffold, Geode settings, and a working keybind handler that toggles the master graphics setting. The actual renderer integration, visual engines, touch overlay, and shader effects are not implemented yet.
 
 ## Architecture principles
 
