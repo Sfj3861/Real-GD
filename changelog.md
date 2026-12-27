@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.3.0
+- Added a packaged shader-resource loader based on Geode's mod resources directory.
+- Added Android startup validation probes for the cinematic and neural-inspired GLSL programs.
+- Added explicit logging for missing, empty, or invalid shader resources.
+- Updated documentation to distinguish shader validation from actual framebuffer rendering.
+
 ## v0.2.0
 - Added a central render configuration model.
 - Added conservative Android OpenGL ES capability detection.
