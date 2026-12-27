@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.6.0
+- Hooked Android CCDirector::drawScene to capture the Cocos scene in an off-screen GLES2 framebuffer.
+- Added full-screen post-processing and composition back to the previously active framebuffer.
+- Added a neutral pass-through shader fallback if effect resources fail to load or compile.
+- Added viewport-based render-target resizing and render-scale handling.
+- Added GL object validity checks and resource recreation after EGL context loss.
+- Extended fullscreen state preservation to include stencil testing and color write masks.
+- Documented current limitations: full-scene processing, single-pass hybrid selection, and unimplemented advanced effects.
+- Marked Android build and runtime verification as pending.
+
 ## v0.5.0
 - Added a GLES2 full-screen quad renderer for texture-based post-processing.
 - Added the cinematic and neural-inspired shader uniform bindings.
