@@ -138,13 +138,28 @@ bool GLFullscreenRenderer::draw(
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(inputTexture));
 
-    glBindBuffer(GL_ARRAY_BUFFER, 0);
+    if (m_vertexBuffer &&
+        glIsBuffer(static_cast<GLuint>(m_vertexBuffer)) != GL_TRUE) {
+        m_vertexBuffer = 0;
+    }
+    if (!m_vertexBuffer) {
+        GLuint buffer = 0;
+        glGenBuffers(1, &buffer);
+        m_vertexBuffer = buffer;
+    }
+    if (!m_vertexBuffer) {
+        restoreState(previous);
+        return false;
+    }
+
+    glBindBuffer(GL_ARRAY_BUFFER, static_cast<GLuint>(m_vertexBuffer));
+    glBufferData(GL_ARRAY_BUFFER, sizeof(vertices), vertices, GL_STATIC_DRAW);
     glEnableVertexAttribArray(0);
     glEnableVertexAttribArray(1);
     glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE,
-        4 * sizeof(GLfloat), vertices);
+        4 * sizeof(GLfloat), reinterpret_cast<void const*>(0));
     glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE,
-        4 * sizeof(GLfloat), vertices + 2);
+        4 * sizeof(GLfloat), reinterpret_cast<void const*>(2 * sizeof(GLfloat)));
 
     glDisable(GL_BLEND);
     glDisable(GL_DEPTH_TEST);
