@@ -56,10 +56,6 @@ bool GLRenderTarget::create(std::uint32_t width, std::uint32_t height) {
         return false;
     }
 
-    // Do not mistake an earlier GL error from the game for our allocation
-    // failure. The following calls are checked independently by FBO status.
-    while (glGetError() != GL_NO_ERROR) {}
-
     GLint previousTexture = 0;
     glGetIntegerv(GL_TEXTURE_BINDING_2D, &previousTexture);
 
@@ -77,17 +73,7 @@ bool GLRenderTarget::create(std::uint32_t width, std::uint32_t height) {
         static_cast<GLsizei>(width), static_cast<GLsizei>(height),
         0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr
     );
-    const GLenum textureError = glGetError();
     glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(previousTexture));
-
-    if (textureError != GL_NO_ERROR) {
-        glDeleteTextures(1, &texture);
-        geode::log::error(
-            "RealDash failed to allocate render-target texture (GL error 0x{:x}).",
-            static_cast<unsigned int>(textureError)
-        );
-        return false;
-    }
 
     GLint previousFramebuffer = 0;
     glGetIntegerv(GL_FRAMEBUFFER_BINDING, &previousFramebuffer);
