@@ -2,6 +2,7 @@
 
 #if defined(GEODE_IS_ANDROID)
 #include <Geode/modify/CCDirector.hpp>
+#include <Geode/modify/CCEGLView.hpp>
 #include <GLES2/gl2.h>
 
 #include <algorithm>
@@ -34,8 +35,7 @@ constexpr char const* FALLBACK_FRAGMENT =
     "void main(){ gl_FragColor=texture2D(u_texture,v_texCoord); }\n";
 
 struct RenderLoopState {
-    // Intentionally process-lifetime: GL objects must not be deleted after the
-    // Android EGL context has already been destroyed during application exit.
+    // Process-lifetime storage avoids running GL destructors after EGL shutdown.
     GLShaderProgram cinematic;
     GLShaderProgram neural;
     GLShaderProgram passthrough;
@@ -46,6 +46,11 @@ struct RenderLoopState {
     bool cinematicReady = false;
     bool neuralReady = false;
     bool passthroughReady = false;
+
+    bool captureActive = false;
+    bool compositeAttempted = false;
+    GLShaderProgram* activeProgram = nullptr;
+    FullscreenPassSettings activePass;
 
     std::uint32_t targetWidth = 0;
     std::uint32_t targetHeight = 0;
@@ -66,6 +71,9 @@ void abandonGLObjects(RenderLoopState& s) {
     s.neuralReady = false;
     s.passthroughReady = false;
     s.shadersAttempted = false;
+    s.captureActive = false;
+    s.compositeAttempted = false;
+    s.activeProgram = nullptr;
     s.targetWidth = 0;
     s.targetHeight = 0;
 }
@@ -80,8 +88,6 @@ void initializeShaders(RenderLoopState& s) {
         ? sources.fullscreenVertex
         : FALLBACK_VERTEX;
 
-    // Always create a neutral pass-through program first. If an effect shader
-    // fails, the captured scene can still be presented without visual changes.
     s.passthroughReady = s.passthrough.build(
         vertexSource, FALLBACK_FRAGMENT
     );
@@ -138,6 +144,39 @@ bool ensureTarget(RenderLoopState& s, std::uint32_t width, std::uint32_t height)
     return true;
 }
 
+void compositeBeforeSwap(RenderLoopState& s) {
+    if (!s.captureActive || s.compositeAttempted) return;
+    s.compositeAttempted = true;
+
+    // CCDirector::drawScene reaches CCEGLView::swapBuffers at the end of the
+    // frame. Unbind and composite here, before the actual front/back exchange.
+    s.sceneTarget.unbind();
+
+    if (!s.activeProgram || !s.sceneTarget.valid()) return;
+
+    bool composited = s.fullscreen.draw(
+        *s.activeProgram,
+        s.sceneTarget.texture(),
+        s.targetWidth,
+        s.targetHeight,
+        s.activePass
+    );
+
+    if (!composited && s.activeProgram != &s.passthrough &&
+        s.passthroughReady) {
+        composited = s.fullscreen.draw(
+            s.passthrough,
+            s.sceneTarget.texture(),
+            s.targetWidth,
+            s.targetHeight
+        );
+    }
+
+    if (!composited) {
+        log::warn("RealDash composite failed before buffer swap.");
+    }
+}
+
 } // namespace
 } // namespace realdash
 
@@ -150,8 +189,6 @@ class $modify(RealDashCCDirector, CCDirector) {
 
         auto& renderState = realdash::state();
 
-        // EGL may recreate the context after the app is backgrounded. Detect
-        // invalid object names before using them and rebuild in the new context.
         if ((renderState.cinematicReady &&
                 !renderState.cinematic.isUsable()) ||
             (renderState.neuralReady &&
@@ -188,38 +225,33 @@ class $modify(RealDashCCDirector, CCDirector) {
             return CCDirector::drawScene();
         }
 
-        // Capture the complete Cocos scene into the off-screen color texture.
-        // The display-link swaps buffers only after drawScene has returned.
+        renderState.activeProgram = program;
+        renderState.activePass.enabled = true;
+        renderState.activePass.bloomStrength = config.bloom ? 0.35f : 0.0f;
+        renderState.activePass.contrast = 1.08f;
+        renderState.activePass.saturation = 1.08f;
+        renderState.activePass.neuralStrength = 0.35f;
+        renderState.captureActive = true;
+        renderState.compositeAttempted = false;
+
+        // The original Cocos scene now renders into the off-screen target.
+        // Its swapBuffers call is intercepted below for pre-swap composition.
         CCDirector::drawScene();
 
+        // Some drawScene paths can return early without reaching swapBuffers.
+        // Always restore the original framebuffer/viewport in that case.
         renderState.sceneTarget.unbind();
+        renderState.captureActive = false;
+        renderState.compositeAttempted = false;
+        renderState.activeProgram = nullptr;
+    }
+};
 
-        realdash::FullscreenPassSettings pass;
-        pass.enabled = true;
-        pass.bloomStrength = config.bloom ? 0.35f : 0.0f;
-        pass.contrast = 1.08f;
-        pass.saturation = 1.08f;
-        pass.neuralStrength = 0.35f;
-
-        bool composited = renderState.fullscreen.draw(
-            *program, renderState.sceneTarget.texture(), width, height, pass
-        );
-
-        // If the selected effect pass cannot be drawn, try presenting the
-        // captured image unchanged instead of leaving the display buffer blank.
-        if (!composited && program != &renderState.passthrough &&
-            renderState.passthroughReady) {
-            composited = renderState.fullscreen.draw(
-                renderState.passthrough,
-                renderState.sceneTarget.texture(),
-                width,
-                height
-            );
-        }
-
-        if (!composited) {
-            log::warn("RealDash composite failed; the captured frame was not presented.");
-        }
+class $modify(RealDashCCEGLView, CCEGLView) {
+    void swapBuffers() {
+        auto& renderState = realdash::state();
+        realdash::compositeBeforeSwap(renderState);
+        CCEGLView::swapBuffers();
     }
 };
 #endif
