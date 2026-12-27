@@ -6,33 +6,42 @@ Android-first visual enhancement mod for Geometry Dash 2.2091 / Geode v6.1.0.
 
 - **Cinematic Realism**: physically-inspired material and lighting pipeline.
 - **Neural Visual Enhancement**: experimental enhancement techniques inspired by AI-assisted rendering. Not NVIDIA DLSS 5.
-- **Hybrid Rendering**: combines available effects from both pipelines.
+- **Hybrid Rendering**: selects the available cinematic or neural-inspired image pass according to the neural enhancement setting.
 
-## Current implementation (v0.5.0)
+## Current implementation (v0.6.0)
 
 - Geode project metadata targeting Geode v6.1.0 and Geometry Dash 2.2091 Android.
 - Central render configuration model and quality-preset tuning.
 - Conservative Android OpenGL ES capability query.
 - Packaged shader-resource loader using Geode's mod resources directory.
-- GLES shader compilation/link utility and Android startup shader validation.
-- Off-screen GLES2 render-target owner with RGBA texture allocation, size validation, framebuffer checks, and framebuffer/viewport restoration.
-- **GLES2 full-screen quad renderer**:
-  - Draws a supplied 2D texture across the currently bound framebuffer.
-  - Supports the uniforms used by both packaged post-process shaders.
-  - Restores the previous GL program, texture-unit binding, array-buffer binding, vertex attribute pointers/enables, and blend/depth/scissor/cull enables.
-  - Leaves framebuffer and viewport selection to its caller.
-- GLSL ES 1.00 post-processing prototypes:
-  - Cinematic color grading and neighborhood glow.
-  - Edge-aware local contrast enhancement.
+- GLES shader compilation/link utility.
+- Off-screen GLES2 render target with RGBA texture allocation, size validation, framebuffer checks, and framebuffer/viewport restoration.
+- GLES2 full-screen quad renderer with shader uniform bindings and restoration of the GL state it modifies.
+- **Android Cocos render-loop integration** through a CCDirector::drawScene hook:
+  - Captures the Cocos scene into the off-screen framebuffer.
+  - Runs the selected post-process shader.
+  - Composites the result back to the framebuffer that was active before capture.
+  - Uses a neutral pass-through shader if an effect shader cannot be loaded or compiled.
+  - Recreates invalid GL resources after EGL context loss and resizes the capture target when the viewport changes.
+- GLSL ES 1.00 post-processing:
+  - Cinematic color grading and neighborhood glow approximation.
+  - Edge-aware local contrast enhancement (not a neural network).
 - Configurable keyboard master-toggle handler (default F10).
 
-**Important:** the full-screen renderer is a reusable render-pass component, not yet connected to Geometry Dash's scene or final framebuffer. It does not capture gameplay or automatically composite the processed image onto the screen. A caller must supply a valid input texture and a compatible shader, bind the desired output framebuffer, and set its viewport. No real-time visual transformation is claimed yet.
+## Current limitations
+
+- The initial render-loop integration processes the complete Cocos scene, not individual game objects.
+- Hybrid mode currently selects one post-process shader per frame; it does not yet chain both effects.
+- Ambient occlusion, dynamic shadows, reflections, and volumetric lighting are settings for future passes and are not implemented.
+- render_scale changes the off-screen capture resolution; performance and image quality need measurement on real Android hardware.
+- The hook has not yet been compiled or runtime-tested on a Geometry Dash 2.2091 Android installation. Treat this version as experimental and keep a way to disable the mod if the device has rendering issues.
+
+The original rendering path is used whenever RealDash is disabled or the capture target/shaders cannot be prepared. RealDash must not modify gameplay physics, hitboxes, or timing.
 
 ## Controls
 
-- Keyboard shortcut is configurable through the Geode keybind setting.
+- Keyboard shortcut is configurable through the Geode keybind setting (default F10).
 - Optional floating touch button is configured but its overlay implementation is pending; it defaults to off.
-- Toggling RealDash changes only its graphics-enabled setting. It does not alter physics, hitboxes, or timing.
 
 ## Build requirements
 
@@ -49,14 +58,13 @@ geode build -p android64
 
 Use `android32` for 32-bit builds.
 
-## Roadmap
+## Next steps
 
-1. Build and validate on Android hardware.
-2. Integrate a reversible scene/framebuffer capture and composite pass.
-3. Retain shader programs and render targets across the render lifecycle.
-4. Connect render modes, quality presets, and effect toggles to actual pass settings.
-5. Implement object/material metadata and depth approximations.
-6. Prototype neural-inspired enhancement and hybrid scheduling.
-7. Add optional movable touch toggle and profile on real devices.
+1. Compile with the exact Geode v6.1.0 Android toolchain.
+2. Test scene capture, composition, context recreation, and scene transitions on hardware.
+3. Profile GPU time and memory at each render scale.
+4. Add a true two-pass hybrid pipeline.
+5. Implement per-object/material metadata and depth approximations.
+6. Add the optional movable touch toggle.
 
 Every rendering path must preserve the game's original output as a fallback.
