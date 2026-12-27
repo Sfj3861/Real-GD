@@ -2,6 +2,15 @@ name: Build RealDash Android
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "src/**"
+      - "resources/**"
+      - "mod.json"
+      - "CMakeLists.txt"
+      - ".github/workflows/build-android.yml"
   push:
     branches:
       - main
@@ -36,6 +45,6 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: RealDash-Android64
-          path: ${{ steps.build.outputs.build-output }}/*.geode
+          path: \${{ steps.build.outputs.build-output }}/*.geode
           if-no-files-found: error
           retention-days: 14
