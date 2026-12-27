@@ -35,6 +35,7 @@ public:
 private:
     // Reused VBO; recreated automatically if the EGL context is lost.
     mutable unsigned int m_vertexBuffer = 0;
+    mutable bool m_vertexBufferNeedsUpload = true;
 };
 
 } // namespace realdash
