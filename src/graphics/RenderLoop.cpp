@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <string>
 
 #include "GLFullscreenRenderer.hpp"
 #include "GLRenderTarget.hpp"
@@ -18,16 +19,34 @@ using namespace geode::prelude;
 namespace realdash {
 namespace {
 
+constexpr char const* FALLBACK_VERTEX =
+    "#version 100\n"
+    "attribute vec2 a_position;\n"
+    "attribute vec2 a_texCoord;\n"
+    "varying vec2 v_texCoord;\n"
+    "void main(){ v_texCoord=a_texCoord; gl_Position=vec4(a_position,0.0,1.0); }\n";
+
+constexpr char const* FALLBACK_FRAGMENT =
+    "#version 100\n"
+    "precision mediump float;\n"
+    "varying vec2 v_texCoord;\n"
+    "uniform sampler2D u_texture;\n"
+    "void main(){ gl_FragColor=texture2D(u_texture,v_texCoord); }\n";
+
 struct RenderLoopState {
     // Intentionally process-lifetime: GL objects must not be deleted after the
     // Android EGL context has already been destroyed during application exit.
     GLShaderProgram cinematic;
     GLShaderProgram neural;
+    GLShaderProgram passthrough;
     GLRenderTarget sceneTarget;
     GLFullscreenRenderer fullscreen;
+
     bool shadersAttempted = false;
     bool cinematicReady = false;
     bool neuralReady = false;
+    bool passthroughReady = false;
+
     std::uint32_t targetWidth = 0;
     std::uint32_t targetHeight = 0;
 };
@@ -40,9 +59,12 @@ RenderLoopState& state() {
 void abandonGLObjects(RenderLoopState& s) {
     s.cinematic.abandon();
     s.neural.abandon();
+    s.passthrough.abandon();
     s.sceneTarget.abandon();
+
     s.cinematicReady = false;
     s.neuralReady = false;
+    s.passthroughReady = false;
     s.shadersAttempted = false;
     s.targetWidth = 0;
     s.targetHeight = 0;
@@ -53,8 +75,20 @@ void initializeShaders(RenderLoopState& s) {
     s.shadersAttempted = true;
 
     ShaderSources sources;
-    if (!loadShaderSources(sources)) {
-        log::error("RealDash render loop: shader resources unavailable; using original rendering.");
+    const bool resourcesLoaded = loadShaderSources(sources);
+    const std::string vertexSource = resourcesLoaded
+        ? sources.fullscreenVertex
+        : FALLBACK_VERTEX;
+
+    // Always create a neutral pass-through program first. If an effect shader
+    // fails, the captured scene can still be presented without visual changes.
+    s.passthroughReady = s.passthrough.build(
+        vertexSource, FALLBACK_FRAGMENT
+    );
+
+    if (!resourcesLoaded) {
+        log::error("RealDash effect shaders unavailable; pass-through fallback {}.",
+            s.passthroughReady ? "ready" : "failed");
         return;
     }
 
@@ -65,9 +99,12 @@ void initializeShaders(RenderLoopState& s) {
         sources.fullscreenVertex, sources.neuralFragment
     );
 
-    log::info("RealDash render loop shaders: cinematic={} neural={}",
+    log::info(
+        "RealDash render loop shaders: passthrough={} cinematic={} neural={}",
+        s.passthroughReady ? "ready" : "failed",
         s.cinematicReady ? "ready" : "failed",
-        s.neuralReady ? "ready" : "failed");
+        s.neuralReady ? "ready" : "failed"
+    );
 }
 
 GLShaderProgram* selectProgram(RenderLoopState& s, RenderConfig const& config) {
@@ -76,8 +113,10 @@ GLShaderProgram* selectProgram(RenderLoopState& s, RenderConfig const& config) {
         (config.mode == RenderMode::Hybrid && config.neuralEnhancement);
 
     if (useNeural && s.neuralReady) return &s.neural;
+    if (!useNeural && s.cinematicReady) return &s.cinematic;
     if (s.cinematicReady) return &s.cinematic;
     if (s.neuralReady) return &s.neural;
+    if (s.passthroughReady) return &s.passthrough;
     return nullptr;
 }
 
@@ -117,6 +156,8 @@ class $modify(RealDashCCDirector, CCDirector) {
                 !renderState.cinematic.isUsable()) ||
             (renderState.neuralReady &&
                 !renderState.neural.isUsable()) ||
+            (renderState.passthroughReady &&
+                !renderState.passthrough.isUsable()) ||
             (renderState.sceneTarget.valid() &&
                 !renderState.sceneTarget.isUsable())) {
             realdash::abandonGLObjects(renderState);
@@ -147,8 +188,8 @@ class $modify(RealDashCCDirector, CCDirector) {
             return CCDirector::drawScene();
         }
 
-        // The original Cocos scene is rendered into the off-screen target.
-        // drawScene returns before the Android display-link swaps the buffers.
+        // Capture the complete Cocos scene into the off-screen color texture.
+        // The display-link swaps buffers only after drawScene has returned.
         CCDirector::drawScene();
 
         renderState.sceneTarget.unbind();
@@ -160,13 +201,24 @@ class $modify(RealDashCCDirector, CCDirector) {
         pass.saturation = 1.08f;
         pass.neuralStrength = 0.35f;
 
-        if (!renderState.fullscreen.draw(
-                *program,
+        bool composited = renderState.fullscreen.draw(
+            *program, renderState.sceneTarget.texture(), width, height, pass
+        );
+
+        // If the selected effect pass cannot be drawn, try presenting the
+        // captured image unchanged instead of leaving the display buffer blank.
+        if (!composited && program != &renderState.passthrough &&
+            renderState.passthroughReady) {
+            composited = renderState.fullscreen.draw(
+                renderState.passthrough,
                 renderState.sceneTarget.texture(),
                 width,
-                height,
-                pass)) {
-            log::warn("RealDash full-screen composite failed for this frame.");
+                height
+            );
+        }
+
+        if (!composited) {
+            log::warn("RealDash composite failed; the captured frame was not presented.");
         }
     }
 };
