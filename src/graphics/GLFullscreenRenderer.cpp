@@ -141,11 +141,13 @@ bool GLFullscreenRenderer::draw(
     if (m_vertexBuffer &&
         glIsBuffer(static_cast<GLuint>(m_vertexBuffer)) != GL_TRUE) {
         m_vertexBuffer = 0;
+        m_vertexBufferNeedsUpload = true;
     }
     if (!m_vertexBuffer) {
         GLuint buffer = 0;
         glGenBuffers(1, &buffer);
         m_vertexBuffer = buffer;
+        m_vertexBufferNeedsUpload = true;
     }
     if (!m_vertexBuffer) {
         restoreState(previous);
@@ -153,7 +155,10 @@ bool GLFullscreenRenderer::draw(
     }
 
     glBindBuffer(GL_ARRAY_BUFFER, static_cast<GLuint>(m_vertexBuffer));
-    glBufferData(GL_ARRAY_BUFFER, sizeof(vertices), vertices, GL_STATIC_DRAW);
+    if (m_vertexBufferNeedsUpload) {
+        glBufferData(GL_ARRAY_BUFFER, sizeof(vertices), vertices, GL_STATIC_DRAW);
+        m_vertexBufferNeedsUpload = false;
+    }
     glEnableVertexAttribArray(0);
     glEnableVertexAttribArray(1);
     glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE,
