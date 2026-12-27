@@ -19,7 +19,7 @@ RenderConfig RenderConfig::fromGeodeSettings() {
     config.enabled = mod->getSettingValue<bool>("graphics_enabled");
     config.floatingButton = mod->getSettingValue<bool>("floating_button");
     config.renderScale = std::clamp(
-        mod->getSettingValue<float>("render_scale"), 0.5f, 1.25f
+        static_cast<float>(mod->getSettingValue<double>("render_scale")), 0.5f, 1.25f
     );
 
     const auto modeValue = getStringSetting("render_mode", "hybrid");
