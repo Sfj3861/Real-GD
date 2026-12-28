@@ -19,8 +19,9 @@ public:
     bool isUsable() const;
 
     bool valid() const {
-        return m_framebuffer != 0 && m_texture != 0 &&
-            m_depthBuffer != 0 && m_stencilBuffer != 0;
+        // Depth and stencil are optional: GLES drivers may only support a
+        // color attachment or a reduced attachment combination.
+        return m_framebuffer != 0 && m_texture != 0;
     }
     std::uint32_t width() const { return m_width; }
     std::uint32_t height() const { return m_height; }
@@ -37,6 +38,8 @@ private:
     unsigned int m_stencilBuffer = 0;
     std::uint32_t m_width = 0;
     std::uint32_t m_height = 0;
+    std::uint32_t m_failedWidth = 0;
+    std::uint32_t m_failedHeight = 0;
 
     int m_previousFramebuffer = 0;
     int m_previousViewport[4] = {0, 0, 0, 0};
