@@ -68,3 +68,15 @@ Use `android32` for 32-bit builds.
 6. Add the optional movable touch toggle.
 
 Every rendering path must preserve the game's original output as a fallback.
+
+
+## Experimental AI research: DINOv2 ViT-S/14
+
+An offline feature-extraction pipeline is available in `ai/dinov2/`. It uses
+the official pretrained DINOv2 ViT-S/14 backbone to extract global and spatial
+features from screenshot RGB pixels, without captions, OCR, EXIF descriptions,
+or text labels. See [ai/dinov2/README.md](ai/dinov2/README.md) for setup.
+
+This is not yet part of the Android mod or a live per-frame inference system.
+The next deployment stage requires a compact exported model and device-side
+latency/memory validation before runtime integration.
