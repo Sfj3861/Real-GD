@@ -21,9 +21,8 @@ float luminance(vec3 color) {
 // compressing bright values more gently than a hard contrast operation.
 vec3 filmicGrade(vec3 color) {
     vec3 x = max(color, vec3(0.0));
-    vec3 mapped = (x * (2.51 * x + 0.03)) /
-                  (x * (2.43 * x + 0.59) + 0.14);
-    float whitePoint = (2.51 + 0.03) / (2.43 + 0.59 + 0.14);
+    vec3 mapped = (x * (1.0 + 0.15 * x)) / (1.0 + 0.30 * x);
+    float whitePoint = 1.15 / 1.30;
     return clamp(mapped / whitePoint, 0.0, 1.0);
 }
 
