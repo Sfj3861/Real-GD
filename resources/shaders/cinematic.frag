@@ -17,8 +17,12 @@ float luminance(vec3 color) {
     return dot(color, vec3(0.2126, 0.7152, 0.0722));
 }
 
-// A normalized filmic shoulder: keeps display white near white while
-// compressing bright values more gently than a hard contrast operation.
+float chroma(vec3 color) {
+    float hi = max(max(color.r, color.g), color.b);
+    float lo = min(min(color.r, color.g), color.b);
+    return hi - lo;
+}
+
 vec3 filmicGrade(vec3 color) {
     vec3 x = max(color, vec3(0.0));
     vec3 mapped = (x * (1.0 + 0.15 * x)) / (1.0 + 0.30 * x);
@@ -30,39 +34,66 @@ void main() {
     vec2 uv = v_texCoord;
     vec3 base = sampleScene(uv);
 
-    // Four-neighbour sampling is shared by local clarity and the glow pass.
     vec3 north = sampleScene(uv + vec2(0.0, u_texelSize.y));
     vec3 south = sampleScene(uv - vec2(0.0, u_texelSize.y));
     vec3 east  = sampleScene(uv + vec2(u_texelSize.x, 0.0));
     vec3 west  = sampleScene(uv - vec2(u_texelSize.x, 0.0));
     vec3 localAverage = (north + south + east + west) * 0.25;
 
-    // Filmic color grade with controlled contrast and saturation.
-    float luma = luminance(base);
-    vec3 color = mix(vec3(luma), base, u_saturation);
-    color = (color - vec3(0.5)) * u_contrast + vec3(0.5);
+    // Extract content features directly from this frame.
+    float centerLuma = luminance(base);
+    float northLuma = luminance(north);
+    float southLuma = luminance(south);
+    float eastLuma = luminance(east);
+    float westLuma = luminance(west);
+    float localMeanLuma = (northLuma + southLuma + eastLuma + westLuma) * 0.25;
+    float localMinLuma = min(min(northLuma, southLuma), min(eastLuma, westLuma));
+    float localMaxLuma = max(max(northLuma, southLuma), max(eastLuma, westLuma));
+    float edgeEnergy = abs(centerLuma - localMeanLuma);
+    float localRange = localMaxLuma - localMinLuma;
+    float structure = smoothstep(0.012, 0.15, edgeEnergy + localRange * 0.35);
+    float colorfulness = smoothstep(0.08, 0.42, chroma(base));
+    float highlight = smoothstep(0.58, 0.94, centerLuma);
+    float shadow = 1.0 - smoothstep(0.08, 0.48, centerLuma);
+
+    // Decide how strongly to enhance each pixel from its measured content.
+    // Highly structured edges receive restrained detail/contrast to avoid halos.
+    float adaptiveContrast = mix(
+        u_contrast,
+        1.0 + (u_contrast - 1.0) * 0.45,
+        structure
+    );
+    float adaptiveSaturation = mix(
+        u_saturation,
+        1.0 + (u_saturation - 1.0) * 0.30,
+        colorfulness
+    );
+
+    vec3 color = mix(vec3(centerLuma), base, adaptiveSaturation);
+    color = (color - vec3(0.5)) * adaptiveContrast + vec3(0.5);
     color = filmicGrade(color);
 
-    // Subtle cool shadows and warm highlights create a cinematic color split.
     float gradedLuma = luminance(color);
-    float shadowWeight = 1.0 - smoothstep(0.12, 0.62, gradedLuma);
-    float highlightWeight = smoothstep(0.48, 0.92, gradedLuma);
+    float shadowWeight = shadow * (1.0 - smoothstep(0.20, 0.62, gradedLuma));
+    float highlightWeight = highlight * smoothstep(0.42, 0.92, gradedLuma);
     color += vec3(-0.012, 0.002, 0.018) * shadowWeight;
     color += vec3(0.022, 0.009, -0.010) * highlightWeight;
 
-    // Fine local-contrast recovery; deliberately restrained to avoid halos.
+    // Local detail is content-aware: stronger in smooth regions, gentler on edges.
+    float detailStrength = mix(0.25, 0.09, structure);
     vec3 detail = base - localAverage;
-    color += detail * 0.16;
+    color += detail * detailStrength;
 
-    // Soft-thresholded glow from bright neighbouring pixels.
+    // Bloom reacts to measured highlight energy and is suppressed around hard edges.
     vec3 brightN = max(north - vec3(0.68), vec3(0.0));
     vec3 brightS = max(south - vec3(0.68), vec3(0.0));
     vec3 brightE = max(east  - vec3(0.68), vec3(0.0));
     vec3 brightW = max(west  - vec3(0.68), vec3(0.0));
     vec3 glow = (brightN + brightS + brightE + brightW) * 0.25;
-    color += glow * u_bloomStrength;
+    float bloomDecision = highlight * (1.0 - structure * 0.45);
+    color += glow * u_bloomStrength * bloomDecision;
 
-    // Gentle anamorphic-style edge falloff, corrected for screen aspect ratio.
+    // Keep the existing subtle screen-space falloff.
     float aspect = u_texelSize.y / max(u_texelSize.x, 0.000001);
     vec2 centered = (uv - vec2(0.5)) * vec2(aspect, 1.0);
     float vignette = 1.0 - 0.14 * smoothstep(0.30, 0.82, length(centered));
