@@ -24,18 +24,44 @@ RenderTuning makeRenderTuning(RenderConfig const& config) {
     tuning.useShadows = config.enabled && config.dynamicShadows;
     tuning.useReflections = config.enabled && config.reflections;
     tuning.useVolumetrics = config.enabled && config.volumetricLighting;
-    tuning.useNeuralPass = config.enabled &&
-        (config.mode == RenderMode::Neural || config.mode == RenderMode::Hybrid) &&
-        config.neuralEnhancement;
 
+    // Neural mode always selects the neural shader. In Hybrid mode the neural
+    // pass is added only when the user explicitly enables neural enhancement.
+    tuning.useNeuralPass = config.enabled &&
+        (config.mode == RenderMode::Neural ||
+         (config.mode == RenderMode::Hybrid && config.neuralEnhancement));
+
+    // Cinematic grading is intentionally visible at every preset. Lower
+    // presets reduce expensive resolution before weakening the actual look.
     if (config.mode == RenderMode::Cinematic || config.mode == RenderMode::Hybrid) {
-        tuning.bloomStrength = config.quality == QualityPreset::Low ? 0.12f : 0.28f;
-        tuning.contrast = 1.08f;
-        tuning.saturation = 1.04f;
+        switch (config.quality) {
+            case QualityPreset::Low:
+                tuning.bloomStrength = 0.18f;
+                tuning.contrast = 1.10f;
+                tuning.saturation = 1.06f;
+                break;
+            case QualityPreset::Medium:
+                tuning.bloomStrength = 0.32f;
+                tuning.contrast = 1.16f;
+                tuning.saturation = 1.10f;
+                break;
+            case QualityPreset::High:
+                tuning.bloomStrength = 0.42f;
+                tuning.contrast = 1.20f;
+                tuning.saturation = 1.13f;
+                break;
+            case QualityPreset::Ultra:
+            case QualityPreset::Custom:
+                tuning.bloomStrength = 0.52f;
+                tuning.contrast = 1.24f;
+                tuning.saturation = 1.16f;
+                break;
+        }
     }
 
     if (tuning.useNeuralPass) {
-        tuning.detailStrength = config.quality == QualityPreset::Ultra ? 0.32f : 0.18f;
+        tuning.detailStrength =
+            config.quality == QualityPreset::Ultra ? 0.32f : 0.18f;
     }
 
     if (config.quality == QualityPreset::Low) {

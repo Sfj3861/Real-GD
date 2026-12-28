@@ -8,6 +8,7 @@ struct ShaderSources {
     std::string fullscreenVertex;
     std::string cinematicFragment;
     std::string neuralFragment;
+    std::string temporalFragment;
 };
 
 // Reads packaged shader files from this mod's Geode resources directory.

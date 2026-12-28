@@ -22,7 +22,7 @@ RenderConfig RenderConfig::fromGeodeSettings() {
         static_cast<float>(mod->getSettingValue<double>("render_scale")), 0.5f, 1.25f
     );
 
-    const auto modeValue = getStringSetting("render_mode", "hybrid");
+    const auto modeValue = getStringSetting("render_mode", "cinematic");
     if (modeValue == "cinematic") config.mode = RenderMode::Cinematic;
     else if (modeValue == "neural") config.mode = RenderMode::Neural;
     else config.mode = RenderMode::Hybrid;

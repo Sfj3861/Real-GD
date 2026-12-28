@@ -29,7 +29,10 @@ public:
         unsigned int inputTexture,
         std::uint32_t width,
         std::uint32_t height,
-        FullscreenPassSettings const& settings = {}
+        FullscreenPassSettings const& settings = {},
+        unsigned int historyTexture = 0,
+        bool historyValid = false,
+        float temporalStrength = 0.0f
     ) const;
 
 private:

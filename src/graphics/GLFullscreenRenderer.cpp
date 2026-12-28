@@ -26,6 +26,7 @@ struct GLState {
     GLint arrayBuffer = 0;
     GLint activeTexture = GL_TEXTURE0;
     GLint texture0 = 0;
+    GLint texture1 = 0;
     AttributeState position;
     AttributeState texCoord;
     GLboolean blend = GL_FALSE;
@@ -64,6 +65,8 @@ GLState captureState() {
 
     glActiveTexture(GL_TEXTURE0);
     glGetIntegerv(GL_TEXTURE_BINDING_2D, &state.texture0);
+    glActiveTexture(GL_TEXTURE1);
+    glGetIntegerv(GL_TEXTURE_BINDING_2D, &state.texture1);
     glActiveTexture(static_cast<GLenum>(state.activeTexture));
 
     captureAttribute(0, state.position);
@@ -85,6 +88,8 @@ void restoreState(GLState const& state) {
 
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(state.texture0));
+    glActiveTexture(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(state.texture1));
     glActiveTexture(static_cast<GLenum>(state.activeTexture));
 
     glUseProgram(static_cast<GLuint>(state.program));
@@ -116,7 +121,10 @@ bool GLFullscreenRenderer::draw(
     unsigned int inputTexture,
     std::uint32_t width,
     std::uint32_t height,
-    FullscreenPassSettings const& settings
+    FullscreenPassSettings const& settings,
+    unsigned int historyTexture,
+    bool historyValid,
+    float temporalStrength
 ) const {
 #if defined(GEODE_IS_ANDROID)
     if (!program.valid() || inputTexture == 0 || width == 0 || height == 0) {
@@ -137,6 +145,8 @@ bool GLFullscreenRenderer::draw(
 
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(inputTexture));
+    glActiveTexture(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(historyTexture));
 
     if (m_vertexBuffer &&
         glIsBuffer(static_cast<GLuint>(m_vertexBuffer)) != GL_TRUE) {
@@ -176,6 +186,11 @@ bool GLFullscreenRenderer::draw(
     const GLuint activeProgram = static_cast<GLuint>(program.id());
     GLint sampler = glGetUniformLocation(activeProgram, "u_texture");
     if (sampler >= 0) glUniform1i(sampler, 0);
+    GLint historySampler = glGetUniformLocation(activeProgram, "u_history");
+    if (historySampler >= 0) glUniform1i(historySampler, 1);
+    GLint historyFlag = glGetUniformLocation(activeProgram, "u_historyValid");
+    if (historyFlag >= 0) glUniform1f(historyFlag, historyValid ? 1.0f : 0.0f);
+    setFloat(activeProgram, "u_temporalStrength", temporalStrength);
 
     const GLfloat texelX = 1.0f / static_cast<GLfloat>(width);
     const GLfloat texelY = 1.0f / static_cast<GLfloat>(height);
@@ -198,6 +213,9 @@ bool GLFullscreenRenderer::draw(
     (void)width;
     (void)height;
     (void)settings;
+    (void)historyTexture;
+    (void)historyValid;
+    (void)temporalStrength;
     return false;
 #endif
 }
