@@ -43,7 +43,9 @@ bool loadShaderSources(ShaderSources& sources) {
         readShader(resourceDirectory / "cinematic.frag",
             sources.cinematicFragment, "cinematic fragment") &&
         readShader(resourceDirectory / "neural_approx.frag",
-            sources.neuralFragment, "neural fragment");
+            sources.neuralFragment, "neural fragment") &&
+        readShader(resourceDirectory / "temporal.frag",
+            sources.temporalFragment, "temporal analysis fragment");
 }
 
 } // namespace realdash
