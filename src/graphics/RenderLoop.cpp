@@ -38,20 +38,26 @@ struct RenderLoopState {
     // Process-lifetime storage avoids running GL destructors after EGL shutdown.
     GLShaderProgram cinematic;
     GLShaderProgram neural;
+    GLShaderProgram temporal;
     GLShaderProgram passthrough;
     GLRenderTarget sceneTarget;
     GLRenderTarget intermediateTarget;
+    GLRenderTarget temporalTarget;
+    GLRenderTarget historyTarget;
     GLFullscreenRenderer fullscreen;
 
     bool shadersAttempted = false;
     bool cinematicReady = false;
     bool neuralReady = false;
+    bool temporalReady = false;
+    bool historyValid = false;
     bool passthroughReady = false;
 
     bool hybridActive = false;
     GLShaderProgram* activeProgram = nullptr;
     FullscreenPassSettings cinematicPass;
     FullscreenPassSettings neuralPass;
+    FullscreenPassSettings temporalPass;
 
     std::uint32_t targetWidth = 0;
     std::uint32_t targetHeight = 0;
@@ -65,12 +71,17 @@ RenderLoopState& state() {
 void abandonGLObjects(RenderLoopState& s) {
     s.cinematic.abandon();
     s.neural.abandon();
+    s.temporal.abandon();
     s.passthrough.abandon();
     s.sceneTarget.abandon();
     s.intermediateTarget.abandon();
+    s.temporalTarget.abandon();
+    s.historyTarget.abandon();
 
     s.cinematicReady = false;
     s.neuralReady = false;
+    s.temporalReady = false;
+    s.historyValid = false;
     s.passthroughReady = false;
     s.shadersAttempted = false;
     s.hybridActive = false;
@@ -105,12 +116,16 @@ void initializeShaders(RenderLoopState& s) {
     s.neuralReady = s.neural.build(
         sources.fullscreenVertex, sources.neuralFragment
     );
+    s.temporalReady = s.temporal.build(
+        sources.fullscreenVertex, sources.temporalFragment
+    );
 
     log::info(
-        "RealDash render loop shaders: passthrough={} cinematic={} neural={}",
+        "RealDash render loop shaders: passthrough={} cinematic={} neural={} temporal={}",
         s.passthroughReady ? "ready" : "failed",
         s.cinematicReady ? "ready" : "failed",
-        s.neuralReady ? "ready" : "failed"
+        s.neuralReady ? "ready" : "failed",
+        s.temporalReady ? "ready" : "failed"
     );
 }
 
@@ -157,6 +172,53 @@ void compositeAfterScene(RenderLoopState& s) {
         return;
     }
 
+    unsigned int inputTexture = s.sceneTarget.texture();
+    if (s.temporalReady && s.passthroughReady) {
+        const bool dimensionsChanged =
+            !s.historyTarget.valid() ||
+            s.historyTarget.width() != s.targetWidth ||
+            s.historyTarget.height() != s.targetHeight;
+        if (dimensionsChanged) s.historyValid = false;
+
+        const bool temporalTargetsReady =
+            ensureTarget(s.temporalTarget, s.targetWidth, s.targetHeight,
+                "temporal output") &&
+            ensureTarget(s.historyTarget, s.targetWidth, s.targetHeight,
+                "temporal history");
+
+        if (temporalTargetsReady && s.temporalTarget.bind()) {
+            const bool analyzed = s.fullscreen.draw(
+                s.temporal,
+                s.sceneTarget.texture(),
+                s.targetWidth,
+                s.targetHeight,
+                s.temporalPass,
+                s.historyTarget.texture(),
+                s.historyValid,
+                s.temporalPass.neuralStrength
+            );
+            s.temporalTarget.unbind();
+
+            if (analyzed && s.historyTarget.bind()) {
+                const bool historyCopied = s.fullscreen.draw(
+                    s.passthrough,
+                    s.sceneTarget.texture(),
+                    s.targetWidth,
+                    s.targetHeight
+                );
+                s.historyTarget.unbind();
+                if (historyCopied) {
+                    s.historyValid = true;
+                    inputTexture = s.temporalTarget.texture();
+                } else {
+                    s.historyValid = false;
+                }
+            } else {
+                s.historyValid = false;
+            }
+        }
+    }
+
     if (s.hybridActive) {
         const bool intermediateReady =
             ensureTarget(s.intermediateTarget, s.targetWidth, s.targetHeight,
@@ -165,7 +227,7 @@ void compositeAfterScene(RenderLoopState& s) {
         if (intermediateReady && s.intermediateTarget.bind()) {
             const bool cinematicDone = s.fullscreen.draw(
                 s.cinematic,
-                s.sceneTarget.texture(),
+                inputTexture,
                 s.targetWidth,
                 s.targetHeight,
                 s.cinematicPass
@@ -195,7 +257,7 @@ void compositeAfterScene(RenderLoopState& s) {
 
         if (s.fullscreen.draw(
                 *s.activeProgram,
-                s.sceneTarget.texture(),
+                inputTexture,
                 s.targetWidth,
                 s.targetHeight,
                 pass)) {
@@ -206,7 +268,7 @@ void compositeAfterScene(RenderLoopState& s) {
     if (s.passthroughReady &&
         s.fullscreen.draw(
             s.passthrough,
-            s.sceneTarget.texture(),
+            inputTexture,
             s.targetWidth,
             s.targetHeight)) {
         return;
@@ -231,12 +293,18 @@ class $modify(RealDashCCDirector, CCDirector) {
                 !renderState.cinematic.isUsable()) ||
             (renderState.neuralReady &&
                 !renderState.neural.isUsable()) ||
+            (renderState.temporalReady &&
+                !renderState.temporal.isUsable()) ||
             (renderState.passthroughReady &&
                 !renderState.passthrough.isUsable()) ||
             (renderState.sceneTarget.valid() &&
                 !renderState.sceneTarget.isUsable()) ||
             (renderState.intermediateTarget.valid() &&
-                !renderState.intermediateTarget.isUsable())) {
+                !renderState.intermediateTarget.isUsable()) ||
+            (renderState.temporalTarget.valid() &&
+                !renderState.temporalTarget.isUsable()) ||
+            (renderState.historyTarget.valid() &&
+                !renderState.historyTarget.isUsable())) {
             realdash::abandonGLObjects(renderState);
         }
 
@@ -285,6 +353,7 @@ class $modify(RealDashCCDirector, CCDirector) {
 
         renderState.neuralPass.enabled = true;
         renderState.neuralPass.neuralStrength = tuning.detailStrength;
+        renderState.temporalPass.neuralStrength = 0.28f;
 
         // Capture the complete Cocos scene into the off-screen framebuffer.
         CCDirector::drawScene();
@@ -295,6 +364,8 @@ class $modify(RealDashCCDirector, CCDirector) {
 
         renderState.sceneTarget.unbind();
         renderState.intermediateTarget.unbind();
+        renderState.temporalTarget.unbind();
+        renderState.historyTarget.unbind();
         renderState.hybridActive = false;
         renderState.activeProgram = nullptr;
     }
