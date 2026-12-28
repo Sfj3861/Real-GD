@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - feature/dinov2-vits14-visual-encoder
     paths:
       - "src/**"
       - "resources/**"
