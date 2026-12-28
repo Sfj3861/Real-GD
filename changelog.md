@@ -62,3 +62,13 @@
 - Initial Android-first Geode project scaffold.
 - Target Geometry Dash 2.2091 and Geode 6.1.0.
 - Added initial configurable keyboard toggle handler.
+
+
+## v0.10.0 — Temporal Screen Analysis
+
+- Added a frame-to-frame screen analysis pass using the current frame and the previous captured frame.
+- Added motion-sensitive history rejection to reduce temporal trails when pixels change significantly.
+- Added neighbourhood clamping to reduce ghosting around moving edges.
+- Added persistent frame history with reset on render-target resize or GL context loss.
+- The temporal pass is a deterministic GPU shader, not a neural network or semantic AI model. It currently analyses visual pixel changes rather than understanding Geometry Dash objects or gameplay.
+- Android device validation and performance profiling are required before treating this as production-ready.
