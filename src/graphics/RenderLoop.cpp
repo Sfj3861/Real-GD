@@ -35,7 +35,6 @@ constexpr char const* FALLBACK_FRAGMENT =
     "void main(){ gl_FragColor=texture2D(u_texture,v_texCoord); }\n";
 
 struct RenderLoopState {
-    // Process-lifetime storage avoids running GL destructors after EGL shutdown.
     GLShaderProgram cinematic;
     GLShaderProgram neural;
     GLShaderProgram passthrough;
@@ -148,8 +147,6 @@ void compositeBeforeSwap(RenderLoopState& s) {
     if (!s.captureActive || s.compositeAttempted) return;
     s.compositeAttempted = true;
 
-    // CCDirector::drawScene reaches CCEGLView::swapBuffers at the end of the
-    // frame. Unbind and composite here, before the actual front/back exchange.
     s.sceneTarget.unbind();
 
     if (!s.activeProgram || !s.sceneTarget.valid()) return;
@@ -183,7 +180,13 @@ void compositeBeforeSwap(RenderLoopState& s) {
 class $modify(RealDashCCDirector, CCDirector) {
     void drawScene() {
         auto config = realdash::RenderConfig::fromGeodeSettings();
-        if (!config.enabled) {
+
+        // Original mode deliberately bypasses RealDash.
+        // Gameplay-only isolation is not implemented yet; fail closed rather
+        // than accidentally post-process menus and editor screens.
+        if (!config.enabled ||
+            config.scope == realdash::RenderScope::Original ||
+            config.scope == realdash::RenderScope::Gameplay) {
             return CCDirector::drawScene();
         }
 
@@ -202,9 +205,7 @@ class $modify(RealDashCCDirector, CCDirector) {
 
         realdash::initializeShaders(renderState);
         auto* program = realdash::selectProgram(renderState, config);
-        if (!program) {
-            return CCDirector::drawScene();
-        }
+        if (!program) return CCDirector::drawScene();
 
         GLint viewport[4] = {0, 0, 0, 0};
         glGetIntegerv(GL_VIEWPORT, viewport);
@@ -234,12 +235,11 @@ class $modify(RealDashCCDirector, CCDirector) {
         renderState.captureActive = true;
         renderState.compositeAttempted = false;
 
-        // The original Cocos scene now renders into the off-screen target.
-        // Its swapBuffers call is intercepted below for pre-swap composition.
+        // Current Full mode still uses Cocos to produce the base scene, then
+        // applies RealDash's GPU fullscreen pipeline to the complete scene.
+        // It is not yet a replacement for Cocos sprite/scene submission.
         CCDirector::drawScene();
 
-        // Some drawScene paths can return early without reaching swapBuffers.
-        // Always restore the original framebuffer/viewport in that case.
         renderState.sceneTarget.unbind();
         renderState.captureActive = false;
         renderState.compositeAttempted = false;
