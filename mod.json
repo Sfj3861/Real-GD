@@ -3,7 +3,7 @@
   "gd": {
     "android": "2.2091"
   },
-  "version": "v0.6.0",
+  "version": "v0.6.1",
   "id": "sfj3861.realdash",
   "name": "RealDash",
   "developer": "Sfj3861",
@@ -36,7 +36,7 @@
     "render_mode": {
       "type": "string",
       "name": "Visual processing mode",
-      "description": "Select cinematic, neural-inspired, or hybrid processing.",
+      "description": "Select cinematic processing or edge-aware neural-inspired reconstruction. The current Android implementation is a deterministic GPU shader, not a trained neural network.",
       "default": "hybrid",
       "one-of": [
         "cinematic",
@@ -72,7 +72,7 @@
     "render_scale": {
       "type": "float",
       "name": "Render scale",
-      "description": "Internal render scale percentage (0.5 to 1.25).",
+      "description": "Internal render scale. Values below 1 render at a lower resolution and reconstruct to screen size; values above 1 render above screen resolution.",
       "default": 1,
       "min": 0.5,
       "max": 1.25
@@ -110,7 +110,7 @@
     "effect_neural": {
       "type": "bool",
       "name": "Neural-inspired enhancement",
-      "description": "Use the edge-aware enhancement pass in hybrid mode. Not a neural network.",
+      "description": "Enable edge-aware reconstruction in hybrid mode. This is a GPU image-processing model, not a trained neural network.",
       "default": false
     }
   },
