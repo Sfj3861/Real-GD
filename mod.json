@@ -7,7 +7,7 @@
   "id": "sfj3861.realdash",
   "name": "RealDash",
   "developer": "Sfj3861",
-  "description": "Configurable visual enhancement framework for Geometry Dash.",
+  "description": "Configurable GPU visual rendering framework for Geometry Dash.",
   "links": {
     "source": "https://github.com/Sfj3861/Real-GD"
   },
@@ -22,9 +22,20 @@
       "description": "Master switch for RealDash visual processing.",
       "default": true
     },
+    "render_scope": {
+      "type": "string",
+      "name": "Renderer replacement scope",
+      "description": "Full Renderer processes the complete Cocos scene. Gameplay Renderer will remain on the original renderer until gameplay-only scene isolation is implemented.",
+      "default": "full",
+      "one-of": [
+        "original",
+        "gameplay",
+        "full"
+      ]
+    },
     "render_mode": {
       "type": "string",
-      "name": "Rendering mode",
+      "name": "Visual processing mode",
       "description": "Select cinematic, neural-inspired, or hybrid processing.",
       "default": "hybrid",
       "one-of": [
