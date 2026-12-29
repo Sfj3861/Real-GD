@@ -148,31 +148,41 @@ void compositeBeforeSwap(RenderLoopState& s) {
     if (!s.captureActive || s.compositeAttempted) return;
     s.compositeAttempted = true;
 
+    // Cocos has finished drawing into the off-screen target. Restore the
+    // window framebuffer and viewport before presenting the processed image.
     s.sceneTarget.unbind();
 
-    if (!s.activeProgram || !s.sceneTarget.valid()) return;
-
-    bool composited = s.fullscreen.draw(
-        *s.activeProgram,
-        s.sceneTarget.texture(),
-        s.targetWidth,
-        s.targetHeight,
-        s.activePass
-    );
-
-    if (!composited && s.activeProgram != &s.passthrough &&
-        s.passthroughReady) {
+    bool composited = false;
+    if (s.activeProgram && s.sceneTarget.valid()) {
         composited = s.fullscreen.draw(
-            s.passthrough,
+            *s.activeProgram,
             s.sceneTarget.texture(),
             s.targetWidth,
-            s.targetHeight
+            s.targetHeight,
+            s.activePass
         );
+
+        // If the selected effect shader fails, try a pass-through composite
+        // so the captured game frame is still presented.
+        if (!composited && s.activeProgram != &s.passthrough &&
+            s.passthroughReady) {
+            composited = s.fullscreen.draw(
+                s.passthrough,
+                s.sceneTarget.texture(),
+                s.targetWidth,
+                s.targetHeight
+            );
+        }
     }
 
     if (!composited) {
         log::warn("RealDash composite failed before buffer swap.");
     }
+
+    // The selection is session-stable, but each frame gets a fresh capture.
+    s.captureActive = false;
+    s.compositeAttempted = false;
+    s.activeProgram = nullptr;
 }
 
 } // namespace
@@ -252,10 +262,10 @@ class $modify(RealDashCCDirector, CCDirector) {
         CCDirector::drawScene();
         realdash::CocosSceneCapture::get().end();
 
-        renderState.sceneTarget.unbind();
-        renderState.captureActive = false;
-        renderState.compositeAttempted = false;
-        renderState.activeProgram = nullptr;
+        // Keep the off-screen target bound until swapBuffers(). The swap hook
+        // restores the window framebuffer, composites the captured frame,
+        // and then lets EGL present it.
+
     }
 };
 
