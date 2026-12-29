@@ -1,5 +1,6 @@
 #include "SceneExtractor.hpp"
-#include <algorithm>\n#include <cmath>
+#include <algorithm>
+#include <cmath>
 
 namespace realdash {
 
