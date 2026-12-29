@@ -13,6 +13,7 @@
 #include "GLRenderTarget.hpp"
 #include "GLShaderProgram.hpp"
 #include "RenderConfig.hpp"
+#include "CocosSceneCapture.hpp"
 #include "ShaderResources.hpp"
 
 using namespace geode::prelude;
@@ -187,7 +188,17 @@ class $modify(RealDashCCDirector, CCDirector) {
         if (!config.enabled ||
             config.scope == realdash::RenderScope::Original ||
             config.scope == realdash::RenderScope::Gameplay) {
-            return CCDirector::drawScene();
+            GLint captureViewport[4] = {0, 0, 0, 0};
+            glGetIntegerv(GL_VIEWPORT, captureViewport);
+            if (captureViewport[2] > 0 && captureViewport[3] > 0) {
+                realdash::CocosSceneCapture::get().begin(
+                    static_cast<std::uint32_t>(captureViewport[2]),
+                    static_cast<std::uint32_t>(captureViewport[3])
+                );
+            }
+            CCDirector::drawScene();
+            realdash::CocosSceneCapture::get().end();
+            return;
         }
 
         auto& renderState = realdash::state();
@@ -235,10 +246,11 @@ class $modify(RealDashCCDirector, CCDirector) {
         renderState.captureActive = true;
         renderState.compositeAttempted = false;
 
-        // Current Full mode still uses Cocos to produce the base scene, then
-        // applies RealDash's GPU fullscreen pipeline to the complete scene.
-        // It is not yet a replacement for Cocos sprite/scene submission.
+        // Capture is diagnostic only. Cocos remains the sole presenter;
+        // RealDash does not consume this snapshot for rendering yet.
+        realdash::CocosSceneCapture::get().begin(width, height);
         CCDirector::drawScene();
+        realdash::CocosSceneCapture::get().end();
 
         renderState.sceneTarget.unbind();
         renderState.captureActive = false;
