@@ -1,5 +1,5 @@
 #include "SceneExtractor.hpp"
-#include <algorithm>
+#include <algorithm>\n#include <cmath>
 
 namespace realdash {
 
@@ -35,6 +35,32 @@ bool SceneExtractor::submitSprite(std::uint32_t texture, std::int32_t layer,
 
     m_snapshot.sprites.emplace_back(draw);
     return true;
+}
+
+bool SceneExtractor::submitAnimatedSprite(std::uint32_t layer,
+    float const positions[8], float const* frameUVs,
+    std::uint32_t const* frameTextures, float const* frameDurations,
+    std::uint32_t frameCount, double elapsedSeconds, bool loop,
+    float r, float g, float b, float a) {
+    if (!m_collecting || !positions || !frameUVs || !frameTextures ||
+        !frameDurations || frameCount == 0 || elapsedSeconds < 0.0) return false;
+
+    double totalDuration = 0.0;
+    for (std::uint32_t i = 0; i < frameCount; ++i) {
+        if (frameDurations[i] <= 0.0f || !frameTextures[i]) return false;
+        totalDuration += frameDurations[i];
+    }
+    if (totalDuration <= 0.0) return false;
+
+    double time = loop ? std::fmod(elapsedSeconds, totalDuration)
+                       : std::min(elapsedSeconds, totalDuration);
+    std::uint32_t frame = frameCount - 1;
+    for (std::uint32_t i = 0; i < frameCount; ++i) {
+        if (time < frameDurations[i]) { frame = i; break; }
+        time -= frameDurations[i];
+    }
+    return submitSprite(frameTextures[frame], layer, positions,
+        frameUVs + frame * 8, r, g, b, a);
 }
 
 SceneSnapshot SceneExtractor::finish() {
