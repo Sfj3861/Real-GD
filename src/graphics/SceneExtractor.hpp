@@ -12,6 +12,11 @@ public:
     bool submitSprite(std::uint32_t texture, std::int32_t layer,
         float const positions[8], float const uvs[8],
         float r, float g, float b, float a);
+    bool submitAnimatedSprite(std::uint32_t layer, float const positions[8],
+        float const* frameUVs, std::uint32_t const* frameTextures,
+        float const* frameDurations, std::uint32_t frameCount,
+        double elapsedSeconds, bool loop,
+        float r, float g, float b, float a);
     SceneSnapshot finish();
     SceneSnapshot const& snapshot() const { return m_snapshot; }
 
