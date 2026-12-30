@@ -9,6 +9,7 @@ on:
     paths:
       - "src/**"
       - "resources/**"
+      - "binaries/**"
       - "mod.json"
       - "CMakeLists.txt"
       - ".github/workflows/build-android.yml"
@@ -18,11 +19,44 @@ permissions:
 
 jobs:
   build-android64:
-    name: Build Android 64-bit (Geode v6.1.0)
+    name: Build RealDash Android 64-bit (Geode v6.1.0)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout RealDash
         uses: actions/checkout@v7
+
+      - name: Stage LiteRT ARM64 runtime, GPU accelerator and VDSR model
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p binaries/android64 resources/models
+          mkdir -p /tmp/litert-core /tmp/litert-gpu
+
+          curl --fail --location --retry 3 \
+            https://dl.google.com/dl/android/maven2/com/google/ai/edge/litert/litert/2.3.0/litert-2.3.0.aar \
+            --output /tmp/litert-core/litert.aar
+          curl --fail --location --retry 3 \
+            https://dl.google.com/dl/android/maven2/com/google/ai/edge/litert/litert-gpu/2.3.0/litert-gpu-2.3.0.aar \
+            --output /tmp/litert-gpu/litert-gpu.aar
+
+          unzip -q /tmp/litert-core/litert.aar -d /tmp/litert-core/unpacked
+          unzip -q /tmp/litert-gpu/litert-gpu.aar -d /tmp/litert-gpu/unpacked
+
+          find /tmp/litert-core/unpacked /tmp/litert-gpu/unpacked \
+            -type f -path "*/jni/arm64-v8a/*.so" \
+            -exec cp -f {} binaries/android64/ \;
+
+          echo "Packaged ARM64 libraries:"
+          find binaries/android64 -maxdepth 1 -type f -printf "%f %s bytes\n" | sort
+
+          test -s binaries/android64/libLiteRt.so
+          test "$(find binaries/android64 -maxdepth 1 -type f -name '*Accelerator*.so' | wc -l)" -gt 0
+
+          curl --fail --location --retry 3 \
+            https://huggingface.co/mlboydaisuke/vdsr-litert/resolve/main/vdsr_256_fp16.tflite \
+            --output resources/models/vdsr_256_fp16.tflite
+          test -s resources/models/vdsr_256_fp16.tflite
+          echo "VDSR model size: $(stat -c%s resources/models/vdsr_256_fp16.tflite) bytes"
 
       - name: Build Geode mod
         id: build
@@ -32,6 +66,16 @@ jobs:
           target: Android64
           combine: false
           build-config: Release
+
+      - name: Verify native runtime and model are in the package
+        shell: bash
+        run: |
+          set -euo pipefail
+          PACKAGE="$(find . -type f -name '*.geode' -print -quit)"
+          test -n "$PACKAGE"
+          unzip -l "$PACKAGE" | tee /tmp/geode-package-list.txt
+          grep -q 'libLiteRt.so' /tmp/geode-package-list.txt
+          grep -q 'vdsr_256_fp16.tflite' /tmp/geode-package-list.txt
 
       - name: Upload .geode package
         uses: actions/upload-artifact@v7
