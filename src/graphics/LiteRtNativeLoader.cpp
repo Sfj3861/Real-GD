@@ -87,7 +87,7 @@ LiteRtNativeStatus initializeLiteRtNativeRuntime() {
         log::error("RealDash VDSR model asset missing: '{}'.", modelPath.string());
     }
 
-    status.readyForInference =
+    status.assetsReadyForRuntimeProbe =
         status.runtimeLoaded && status.gpuAcceleratorLoaded && status.modelPresent;
 
     log::info(
