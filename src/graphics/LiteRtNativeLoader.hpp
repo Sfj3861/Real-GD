@@ -6,7 +6,7 @@ struct LiteRtNativeStatus {
     bool runtimeLoaded = false;
     bool gpuAcceleratorLoaded = false;
     bool modelPresent = false;
-    bool readyForInference = false;
+    bool assetsReadyForRuntimeProbe = false;
 };
 
 // Loads packaged Android ARM64 LiteRT shared objects from Geode's private
