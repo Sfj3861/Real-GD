@@ -97,7 +97,8 @@
   "resources": {
     "files": [
       "resources/shaders/*",
-      "resources/models/*"
+      "resources/models/*",
+      "resources/native/*"
     ]
   }
 }
