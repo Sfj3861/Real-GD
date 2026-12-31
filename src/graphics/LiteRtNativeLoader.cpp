@@ -48,7 +48,7 @@ LiteRtNativeStatus initializeLiteRtNativeRuntime() {
     // Geode's Android loader does not register additional native search paths.
     // Its extracted mod runtime directory is private to the launcher process,
     // so load dependencies by absolute path instead of relying on LD_LIBRARY_PATH.
-    auto const nativeDir = mod->getTempDir() / "binaries" / "android64";
+    auto const nativeDir = mod->getResourcesDir();
     auto const runtimePath = nativeDir / "libLiteRt.so";
     if (!runtimePath.exists()) {
         log::error("RealDash LiteRT runtime missing: '{}'.", runtimePath.string());
