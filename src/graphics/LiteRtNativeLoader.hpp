@@ -1,18 +1,12 @@
 #pragma once
-
 namespace realdash {
-
 struct LiteRtNativeStatus {
-    bool runtimeLoaded = false;
-    bool gpuAcceleratorLoaded = false;
-    bool modelPresent = false;
-    bool assetsReadyForRuntimeProbe = false;
+ bool runtimeLoaded=false;
+ bool gpuAcceleratorLoaded=false;
+ bool modelPresent=false;
+ bool inferenceExecuted=false;
 };
-
-// Loads packaged Android ARM64 LiteRT shared objects from Geode's private
-// mod runtime directory and validates the packaged VDSR model asset.
-// This is a loader smoke test only; it does not create a CompiledModel or
-// execute inference.
+// Startup validation: loads VDSR and executes one real CPU inference on a
+// deterministic 256x256 luminance tensor. Not yet connected to the framebuffer.
 LiteRtNativeStatus initializeLiteRtNativeRuntime();
-
-} // namespace realdash
+}
