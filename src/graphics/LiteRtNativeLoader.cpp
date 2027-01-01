@@ -1,112 +1,62 @@
 #include "LiteRtNativeLoader.hpp"
-
 #if defined(GEODE_IS_ANDROID)
 #include <Geode/Geode.hpp>
 #include <dlfcn.h>
-
 #include <array>
-#include <string>
-
+#include <cmath>
+#include <vector>
+#include "litert/cc/litert_compiled_model.h"
+#include "litert/cc/litert_environment.h"
+#include "litert/cc/litert_tensor_buffer.h"
 using namespace geode::prelude;
-
+namespace realdash { namespace {
+struct Handles { void* runtime=nullptr; void* gpu=nullptr; bool attempted=false; bool succeeded=false; };
+Handles& handles(){ static auto* h=new Handles(); return *h; }
+void* loadLibrary(asp::fs::Path const& p,int flags){
+ dlerror(); void* h=dlopen(p.c_str(),flags);
+ if(!h){auto e=dlerror();log::error("RealDash dlopen '{}': {}",p.string(),e?e:"unknown");return nullptr;}
+ log::info("RealDash loaded '{}'.",p.string()); return h;
+}
+bool infer(asp::fs::Path const& path){
+ constexpr size_t n=256u*256u;
+ auto env=litert::Environment::Create({});
+ if(!env){log::error("LiteRT Environment::Create: {}",env.Error().Message());return false;}
+ auto model=litert::CompiledModel::Create(*env,path.string(),litert::HwAccelerators::kCpu);
+ if(!model){log::error("VDSR CompiledModel::Create: {}",model.Error().Message());return false;}
+ auto in=model->CreateInputBuffers(0); if(!in){log::error("VDSR input buffers: {}",in.Error().Message());return false;}
+ auto out=model->CreateOutputBuffers(0); if(!out){log::error("VDSR output buffers: {}",out.Error().Message());return false;}
+ if(in->empty()||out->empty()){log::error("VDSR has no input/output tensors.");return false;}
+ std::vector<float> x(n),y(n,0.f);
+ for(size_t j=0;j<256;j++)for(size_t i=0;i<256;i++)x[j*256+i]=0.15f+0.55f*float(i)/255.f+0.10f*float(j)/255.f;
+ auto w=(*in)[0].Write<float>(litert::Span<const float>(x.data(),x.size()));
+ if(!w){log::error("VDSR input write: {}",w.Error().Message());return false;}
+ auto run=model->Run(0,*in,*out);
+ if(!run){log::error("VDSR inference: {}",run.Error().Message());return false;}
+ auto read=(*out)[0].Read<float>(litert::Span<float>(y.data(),y.size()));
+ if(!read){log::error("VDSR output read: {}",read.Error().Message());return false;}
+ double sum=0; for(float v:y){if(!std::isfinite(v)){log::error("VDSR returned non-finite output.");return false;}sum+=v;}
+ log::info("REALDASH VDSR REAL INFERENCE SUCCESS: 256x256 float tensor, checksum={:.6f}",sum);
+ return true;
+}
+}}
 namespace realdash {
-namespace {
-
-struct NativeHandles {
-    void* runtime = nullptr;
-    void* gpu = nullptr;
-};
-
-NativeHandles& handles() {
-    static auto* value = new NativeHandles();
-    return *value;
+LiteRtNativeStatus initializeLiteRtNativeRuntime(){
+ LiteRtNativeStatus s; auto mod=Mod::get(); if(!mod){log::error("LiteRT: Geode mod unavailable.");return s;}
+ auto dir=mod->getResourcesDir(); auto& h=handles(); auto runtime=dir/"libLiteRt.so";
+ if(!runtime.exists()){log::error("LiteRT runtime missing: {}",runtime.string());return s;}
+ if(!h.runtime)h.runtime=loadLibrary(runtime,RTLD_NOW|RTLD_GLOBAL);
+ s.runtimeLoaded=h.runtime!=nullptr;
+ constexpr std::array<char const*,2> names={"libLiteRtClGlAccelerator.so","libLiteRtClGpuAccelerator.so"};
+ if(!h.gpu&&s.runtimeLoaded)for(auto name:names){auto p=dir/name;if(p.exists()){h.gpu=loadLibrary(p,RTLD_NOW|RTLD_LOCAL);if(h.gpu)break;}}
+ s.gpuAcceleratorLoaded=h.gpu!=nullptr;
+ auto model=dir/"vdsr_256_fp16.tflite"; s.modelPresent=model.exists();
+ if(!s.modelPresent){log::error("VDSR model missing: {}",model.string());return s;}
+ if(s.runtimeLoaded&&!h.attempted){h.attempted=true;h.succeeded=infer(model);}
+ s.inferenceExecuted=h.succeeded;
+ log::info("LiteRT status: runtime={} gpu={} model={} inference={}",s.runtimeLoaded?"yes":"no",s.gpuAcceleratorLoaded?"yes":"no",s.modelPresent?"yes":"no",s.inferenceExecuted?"success":"failed");
+ return s;
 }
-
-void* loadLibrary(asp::fs::Path const& path, int flags) {
-    dlerror();
-    void* handle = dlopen(path.c_str(), flags);
-    if (!handle) {
-        auto const* error = dlerror();
-        log::error("RealDash LiteRT dlopen failed for '{}': {}",
-            path.string(), error ? error : "unknown linker error");
-        return nullptr;
-    }
-    log::info("RealDash loaded native library '{}'.", path.string());
-    return handle;
 }
-
-} // namespace
-
-LiteRtNativeStatus initializeLiteRtNativeRuntime() {
-    LiteRtNativeStatus status;
-    auto mod = Mod::get();
-    if (!mod) {
-        log::error("RealDash LiteRT: Geode mod handle is unavailable.");
-        return status;
-    }
-
-    // Geode's Android loader does not register additional native search paths.
-    // Its extracted mod runtime directory is private to the launcher process,
-    // so load dependencies by absolute path instead of relying on LD_LIBRARY_PATH.
-    auto const nativeDir = mod->getResourcesDir();
-    auto const runtimePath = nativeDir / "libLiteRt.so";
-    if (!runtimePath.exists()) {
-        log::error("RealDash LiteRT runtime missing: '{}'.", runtimePath.string());
-        return status;
-    }
-
-    auto& native = handles();
-    if (!native.runtime) {
-        native.runtime = loadLibrary(runtimePath, RTLD_NOW | RTLD_GLOBAL);
-    }
-    status.runtimeLoaded = native.runtime != nullptr;
-
-    // LiteRT releases have used different GPU accelerator filenames.
-    // Try the packaged OpenCL/OpenGL plugin names without assuming one exists.
-    constexpr std::array<char const*, 2> gpuNames = {
-        "libLiteRtClGlAccelerator.so",
-        "libLiteRtClGpuAccelerator.so"
-    };
-
-    if (!native.gpu && status.runtimeLoaded) {
-        for (auto const* name : gpuNames) {
-            auto const candidate = nativeDir / name;
-            if (!candidate.exists()) continue;
-            native.gpu = loadLibrary(candidate, RTLD_NOW | RTLD_LOCAL);
-            if (native.gpu) break;
-        }
-    }
-    status.gpuAcceleratorLoaded = native.gpu != nullptr;
-
-    auto const modelPath =
-        mod->getResourcesDir() / "vdsr_256_fp16.tflite";
-    status.modelPresent = modelPath.exists();
-    if (status.modelPresent) {
-        log::info("RealDash VDSR model asset found: '{}'.", modelPath.string());
-    } else {
-        log::error("RealDash VDSR model asset missing: '{}'.", modelPath.string());
-    }
-
-    status.assetsReadyForRuntimeProbe =
-        status.runtimeLoaded && status.gpuAcceleratorLoaded && status.modelPresent;
-
-    log::info(
-        "RealDash LiteRT loader smoke test: runtime={} gpu={} model={} inference_api=not_connected",
-        status.runtimeLoaded ? "loaded" : "missing",
-        status.gpuAcceleratorLoaded ? "loaded" : "missing",
-        status.modelPresent ? "present" : "missing"
-    );
-    return status;
-}
-
-} // namespace realdash
-
 #else
-
-namespace realdash {
-LiteRtNativeStatus initializeLiteRtNativeRuntime() {
-    return {};
-}
-} // namespace realdash
-
+namespace realdash { LiteRtNativeStatus initializeLiteRtNativeRuntime(){return {};} }
 #endif
