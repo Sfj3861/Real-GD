@@ -5,6 +5,17 @@
 #include <array>
 #include <cmath>
 #include <vector>
+// Cocos' Android GL compatibility header aliases these GLES3 symbols to OES.
+ // LiteRT includes GLES3 declarations, so remove the aliases in this translation unit.
+#ifdef glBindVertexArray
+#undef glBindVertexArray
+#endif
+#ifdef glDeleteVertexArrays
+#undef glDeleteVertexArrays
+#endif
+#ifdef glGenVertexArrays
+#undef glGenVertexArrays
+#endif
 #include "litert/cc/litert_compiled_model.h"
 #include "litert/cc/litert_environment.h"
 #include "litert/cc/litert_tensor_buffer.h"
@@ -30,7 +41,7 @@ bool infer(asp::fs::Path const& path){
  for(size_t j=0;j<256;j++)for(size_t i=0;i<256;i++)x[j*256+i]=0.15f+0.55f*float(i)/255.f+0.10f*float(j)/255.f;
  auto w=(*in)[0].Write<float>(litert::Span<const float>(x.data(),x.size()));
  if(!w){log::error("VDSR input write: {}",w.Error().Message());return false;}
- auto run=model->Run(0,*in,*out);
+ auto run=model->Run(size_t{0},*in,*out);
  if(!run){log::error("VDSR inference: {}",run.Error().Message());return false;}
  auto read=(*out)[0].Read<float>(litert::Span<float>(y.data(),y.size()));
  if(!read){log::error("VDSR output read: {}",read.Error().Message());return false;}
