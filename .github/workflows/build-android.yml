@@ -49,6 +49,8 @@ jobs:
           unzip -l /tmp/litert-cc-sdk.zip | sed -n '1,160p'
           mkdir -p /tmp/litert-cc-sdk
           unzip -q /tmp/litert-cc-sdk.zip -d /tmp/litert-cc-sdk
+          test -f /tmp/litert-cc-sdk/litert_cc_sdk/litert/cc/litert_compiled_model.h
+          echo "LITERT_SDK_ROOT=/tmp/litert-cc-sdk/litert_cc_sdk" >> "$GITHUB_ENV"
           echo "LiteRT C++ SDK extracted files:"
           find /tmp/litert-cc-sdk -maxdepth 5 -type f | sort | sed -n '1,200p'
 
