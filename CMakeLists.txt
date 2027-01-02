@@ -26,7 +26,9 @@ if (ANDROID)
     file(WRITE "${LITERT_GENERATED_INCLUDE}/litert/build_common/build_config.h"
 "#ifndef LITERT_BUILD_COMMON_BUILD_CONFIG_H_\n#define LITERT_BUILD_COMMON_BUILD_CONFIG_H_\n#define LITERT_BUILD_CONFIG_DISABLE_GPU 0\n#define LITERT_BUILD_CONFIG_DISABLE_NPU 1\n#endif\n")
 
-    target_compile_definitions(${PROJECT_NAME} PRIVATE LITERT_NO_ABSL=1)\n\n    target_include_directories(${PROJECT_NAME} PRIVATE
+    target_compile_definitions(${PROJECT_NAME} PRIVATE LITERT_NO_ABSL=1)
+
+    target_include_directories(${PROJECT_NAME} PRIVATE
         "${LITERT_GENERATED_INCLUDE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/third_party/litert/include"
     )
