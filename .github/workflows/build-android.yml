@@ -52,6 +52,14 @@ jobs:
           test -f /tmp/litert-cc-sdk/litert_cc_sdk/litert/cc/litert_compiled_model.h
           mkdir -p third_party/litert/include
           cp -a /tmp/litert-cc-sdk/litert_cc_sdk/litert third_party/litert/include/
+          mkdir -p third_party/litert/include/litert/build_common
+          cat > third_party/litert/include/litert/build_common/build_config.h <<'EOF'
+          #ifndef LITERT_BUILD_COMMON_BUILD_CONFIG_H_
+          #define LITERT_BUILD_COMMON_BUILD_CONFIG_H_
+          #define LITERT_BUILD_CONFIG_DISABLE_GPU 0
+          #define LITERT_BUILD_CONFIG_DISABLE_NPU 1
+          #endif
+          EOF
           echo "LiteRT C++ SDK extracted files:"
           find /tmp/litert-cc-sdk -maxdepth 5 -type f | sort | sed -n '1,200p'
 
