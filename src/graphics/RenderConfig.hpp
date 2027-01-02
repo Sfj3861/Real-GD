@@ -4,6 +4,12 @@
 
 namespace realdash {
 
+enum class RenderScope {
+    Original,
+    Gameplay,
+    Full
+};
+
 enum class RenderMode {
     Cinematic,
     Neural,
@@ -21,6 +27,7 @@ enum class QualityPreset {
 struct RenderConfig {
     bool enabled = true;
     bool floatingButton = false;
+    RenderScope scope = RenderScope::Full;
     RenderMode mode = RenderMode::Hybrid;
     QualityPreset quality = QualityPreset::Medium;
     float renderScale = 1.0f;
@@ -35,6 +42,7 @@ struct RenderConfig {
     static RenderConfig fromGeodeSettings();
 };
 
+const char* toString(RenderScope scope);
 const char* toString(RenderMode mode);
 const char* toString(QualityPreset quality);
 

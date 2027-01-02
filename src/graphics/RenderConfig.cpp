@@ -22,6 +22,11 @@ RenderConfig RenderConfig::fromGeodeSettings() {
         static_cast<float>(mod->getSettingValue<double>("render_scale")), 0.5f, 1.25f
     );
 
+    const auto scopeValue = getStringSetting("render_scope", "full");
+    if (scopeValue == "original") config.scope = RenderScope::Original;
+    else if (scopeValue == "gameplay") config.scope = RenderScope::Gameplay;
+    else config.scope = RenderScope::Full;
+
     const auto modeValue = getStringSetting("render_mode", "hybrid");
     if (modeValue == "cinematic") config.mode = RenderMode::Cinematic;
     else if (modeValue == "neural") config.mode = RenderMode::Neural;
@@ -42,6 +47,15 @@ RenderConfig RenderConfig::fromGeodeSettings() {
     config.neuralEnhancement = mod->getSettingValue<bool>("effect_neural");
 
     return config;
+}
+
+const char* toString(RenderScope scope) {
+    switch (scope) {
+        case RenderScope::Original: return "Original Renderer";
+        case RenderScope::Gameplay: return "Gameplay Renderer (not yet available)";
+        case RenderScope::Full: return "Full Renderer";
+    }
+    return "Unknown";
 }
 
 const char* toString(RenderMode mode) {

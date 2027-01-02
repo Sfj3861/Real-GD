@@ -3,11 +3,11 @@
   "gd": {
     "android": "2.2091"
   },
-  "version": "v0.6.0",
+  "version": "v0.6.2",
   "id": "sfj3861.realdash",
   "name": "RealDash",
   "developer": "Sfj3861",
-  "description": "Configurable visual enhancement framework for Geometry Dash.",
+  "description": "Configurable GPU visual rendering framework for Geometry Dash.",
   "links": {
     "source": "https://github.com/Sfj3861/Real-GD"
   },
@@ -22,29 +22,26 @@
       "description": "Master switch for RealDash visual processing.",
       "default": true
     },
+    "render_scope": {
+      "type": "string",
+      "name": "Renderer replacement scope",
+      "description": "Full Renderer processes the complete Cocos scene. Gameplay Renderer will remain on the original renderer until gameplay-only scene isolation is implemented.",
+      "default": "full",
+      "one-of": ["original", "gameplay", "full"]
+    },
     "render_mode": {
       "type": "string",
-      "name": "Rendering mode",
-      "description": "Select cinematic, neural-inspired, or hybrid processing.",
+      "name": "Visual processing mode",
+      "description": "Select cinematic processing or edge-aware neural-inspired reconstruction. The current Android implementation is a deterministic GPU shader, not a trained neural network.",
       "default": "hybrid",
-      "one-of": [
-        "cinematic",
-        "neural",
-        "hybrid"
-      ]
+      "one-of": ["cinematic", "neural", "hybrid"]
     },
     "quality": {
       "type": "string",
       "name": "Graphics quality",
       "description": "Quality preset used by the graphics pipeline.",
       "default": "medium",
-      "one-of": [
-        "low",
-        "medium",
-        "high",
-        "ultra",
-        "custom"
-      ]
+      "one-of": ["low", "medium", "high", "ultra", "custom"]
     },
     "floating_button": {
       "type": "bool",
@@ -55,13 +52,12 @@
     "toggle_key": {
       "type": "keybind",
       "name": "Toggle RealDash",
-      "description": "Keyboard shortcut for enabling or disabling RealDash.",
       "default": "F10"
     },
     "render_scale": {
       "type": "float",
       "name": "Render scale",
-      "description": "Internal render scale percentage (0.5 to 1.25).",
+      "description": "Internal render scale.",
       "default": 1,
       "min": 0.5,
       "max": 1.25
@@ -69,43 +65,40 @@
     "effect_bloom": {
       "type": "bool",
       "name": "Bloom",
-      "description": "Enable the glow post-process in the cinematic pipeline.",
       "default": true
     },
     "effect_ao": {
       "type": "bool",
       "name": "Ambient occlusion",
-      "description": "Enable screen-space ambient occlusion when supported.",
       "default": false
     },
     "effect_shadows": {
       "type": "bool",
       "name": "Dynamic shadows",
-      "description": "Enable generated shadow effects when supported.",
       "default": false
     },
     "effect_reflections": {
       "type": "bool",
       "name": "Reflections",
-      "description": "Enable simulated reflections when supported.",
       "default": false
     },
     "effect_volumetrics": {
       "type": "bool",
       "name": "Volumetric lighting",
-      "description": "Enable volumetric lighting approximation when supported.",
       "default": false
     },
     "effect_neural": {
       "type": "bool",
       "name": "Neural-inspired enhancement",
-      "description": "Use the edge-aware enhancement pass in hybrid mode. Not a neural network.",
+      "description": "Enable edge-aware reconstruction in hybrid mode. This is not yet a trained neural network.",
       "default": false
     }
   },
   "resources": {
     "files": [
-      "resources/shaders/*"
+      "resources/shaders/*",
+      "resources/models/*",
+      "resources/native/*"
     ]
   }
 }

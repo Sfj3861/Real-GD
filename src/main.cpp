@@ -4,6 +4,9 @@
 
 #include "graphics/GLCapabilities.hpp"
 #include "graphics/RenderConfig.hpp"
+#if defined(GEODE_IS_ANDROID)
+#include "graphics/LiteRtNativeLoader.hpp"
+#endif
 
 using namespace geode::prelude;
 
@@ -21,6 +24,13 @@ $on_game(Loaded) {
         config.enabled ? "yes" : "no");
 
     log::info("RealDash graphics capabilities: {}", capabilities.summary());
+
+#if defined(GEODE_IS_ANDROID)
+    // Startup-only native loader diagnostic. The inference API is deliberately
+    // not enabled until the device confirms both libraries and the model load.
+    (void) realdash::initializeLiteRtNativeRuntime();
+#endif
+
     log::info("RealDash render loop will initialize on the first Cocos frame.");
 
     listenForKeybindSettingPresses(

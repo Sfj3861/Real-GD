@@ -13,6 +13,7 @@
 #include "GLRenderTarget.hpp"
 #include "GLShaderProgram.hpp"
 #include "RenderConfig.hpp"
+#include "CocosSceneCapture.hpp"
 #include "ShaderResources.hpp"
 
 using namespace geode::prelude;
@@ -35,7 +36,6 @@ constexpr char const* FALLBACK_FRAGMENT =
     "void main(){ gl_FragColor=texture2D(u_texture,v_texCoord); }\n";
 
 struct RenderLoopState {
-    // Process-lifetime storage avoids running GL destructors after EGL shutdown.
     GLShaderProgram cinematic;
     GLShaderProgram neural;
     GLShaderProgram passthrough;
@@ -148,33 +148,41 @@ void compositeBeforeSwap(RenderLoopState& s) {
     if (!s.captureActive || s.compositeAttempted) return;
     s.compositeAttempted = true;
 
-    // CCDirector::drawScene reaches CCEGLView::swapBuffers at the end of the
-    // frame. Unbind and composite here, before the actual front/back exchange.
+    // Cocos has finished drawing into the off-screen target. Restore the
+    // window framebuffer and viewport before presenting the processed image.
     s.sceneTarget.unbind();
 
-    if (!s.activeProgram || !s.sceneTarget.valid()) return;
-
-    bool composited = s.fullscreen.draw(
-        *s.activeProgram,
-        s.sceneTarget.texture(),
-        s.targetWidth,
-        s.targetHeight,
-        s.activePass
-    );
-
-    if (!composited && s.activeProgram != &s.passthrough &&
-        s.passthroughReady) {
+    bool composited = false;
+    if (s.activeProgram && s.sceneTarget.valid()) {
         composited = s.fullscreen.draw(
-            s.passthrough,
+            *s.activeProgram,
             s.sceneTarget.texture(),
             s.targetWidth,
-            s.targetHeight
+            s.targetHeight,
+            s.activePass
         );
+
+        // If the selected effect shader fails, try a pass-through composite
+        // so the captured game frame is still presented.
+        if (!composited && s.activeProgram != &s.passthrough &&
+            s.passthroughReady) {
+            composited = s.fullscreen.draw(
+                s.passthrough,
+                s.sceneTarget.texture(),
+                s.targetWidth,
+                s.targetHeight
+            );
+        }
     }
 
     if (!composited) {
         log::warn("RealDash composite failed before buffer swap.");
     }
+
+    // The selection is session-stable, but each frame gets a fresh capture.
+    s.captureActive = false;
+    s.compositeAttempted = false;
+    s.activeProgram = nullptr;
 }
 
 } // namespace
@@ -183,8 +191,24 @@ void compositeBeforeSwap(RenderLoopState& s) {
 class $modify(RealDashCCDirector, CCDirector) {
     void drawScene() {
         auto config = realdash::RenderConfig::fromGeodeSettings();
-        if (!config.enabled) {
-            return CCDirector::drawScene();
+
+        // Original mode deliberately bypasses RealDash.
+        // Gameplay-only isolation is not implemented yet; fail closed rather
+        // than accidentally post-process menus and editor screens.
+        if (!config.enabled ||
+            config.scope == realdash::RenderScope::Original ||
+            config.scope == realdash::RenderScope::Gameplay) {
+            GLint captureViewport[4] = {0, 0, 0, 0};
+            glGetIntegerv(GL_VIEWPORT, captureViewport);
+            if (captureViewport[2] > 0 && captureViewport[3] > 0) {
+                realdash::CocosSceneCapture::get().begin(
+                    static_cast<std::uint32_t>(captureViewport[2]),
+                    static_cast<std::uint32_t>(captureViewport[3])
+                );
+            }
+            CCDirector::drawScene();
+            realdash::CocosSceneCapture::get().end();
+            return;
         }
 
         auto& renderState = realdash::state();
@@ -202,9 +226,7 @@ class $modify(RealDashCCDirector, CCDirector) {
 
         realdash::initializeShaders(renderState);
         auto* program = realdash::selectProgram(renderState, config);
-        if (!program) {
-            return CCDirector::drawScene();
-        }
+        if (!program) return CCDirector::drawScene();
 
         GLint viewport[4] = {0, 0, 0, 0};
         glGetIntegerv(GL_VIEWPORT, viewport);
@@ -234,16 +256,16 @@ class $modify(RealDashCCDirector, CCDirector) {
         renderState.captureActive = true;
         renderState.compositeAttempted = false;
 
-        // The original Cocos scene now renders into the off-screen target.
-        // Its swapBuffers call is intercepted below for pre-swap composition.
+        // Capture is diagnostic only. Cocos remains the sole presenter;
+        // RealDash does not consume this snapshot for rendering yet.
+        realdash::CocosSceneCapture::get().begin(width, height);
         CCDirector::drawScene();
+        realdash::CocosSceneCapture::get().end();
 
-        // Some drawScene paths can return early without reaching swapBuffers.
-        // Always restore the original framebuffer/viewport in that case.
-        renderState.sceneTarget.unbind();
-        renderState.captureActive = false;
-        renderState.compositeAttempted = false;
-        renderState.activeProgram = nullptr;
+        // Keep the off-screen target bound until swapBuffers(). The swap hook
+        // restores the window framebuffer, composites the captured frame,
+        // and then lets EGL present it.
+
     }
 };
 
